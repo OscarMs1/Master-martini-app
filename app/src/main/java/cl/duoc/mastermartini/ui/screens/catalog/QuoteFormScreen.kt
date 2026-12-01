@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationCity
@@ -145,6 +146,10 @@ fun QuoteFormScreen(
             SegmentedChoice("Entrega", Delivery.entries, s.delivery, vm::onDelivery, { it.label })
             if (s.delivery == Delivery.DOMICILIO) SavedAddressChips(saved, s.selectedAddressId, vm::applyAddress)
             MMTextField("Nombre de contacto", s.contactName, vm::onContact, Icons.Outlined.Person, onFocusLost = vm::onContactBlur)
+            MMTextField(
+                "RUN", s.run, vm::onRun, Icons.Outlined.Badge, placeholder = "12.345.678-5",
+                onFocusLost = vm::onRunBlur,
+            )
             MMTextField(
                 "Teléfono", s.phone, vm::onPhone, Icons.Outlined.Phone,
                 keyboardType = KeyboardType.Phone, onFocusLost = vm::onPhoneBlur,

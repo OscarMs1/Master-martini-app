@@ -60,6 +60,8 @@ data class SentOrder(val code: String, val approved: Boolean, val total: Long, v
 
 data class QuoteFormState(
     val contactName: FieldState = FieldState(),
+    /** RUN del comprador (lo exige el backend). Viene del perfil; se pide si la cuenta no lo tiene. */
+    val run: FieldState = FieldState(),
     val phone: FieldState = FieldState(),
     val region: FieldState = FieldState(),
     val comuna: FieldState = FieldState(),
@@ -135,6 +137,7 @@ class QuoteFormViewModel(
             _state.update {
                 it.copy(
                     contactName = FieldState(u.name).let { f -> f.update(f.value, Validators::name) },
+                    run = FieldState(u.run).let { f -> f.update(f.value, Validators::run) },
                     phone = FieldState(u.phone).let { f -> f.update(f.value, Validators::phone) },
                     region = FieldState(u.region).let { f -> f.update(f.value, ::validateRegion) },
                     comuna = FieldState(u.comuna),
@@ -204,6 +207,8 @@ class QuoteFormViewModel(
         OrderEstimate.of(lines.sumOf { it.subtotal }, delivery)
 
     fun onContact(v: String) = _state.update { it.copy(contactName = it.contactName.update(v, Validators::name)) }
+    fun onRun(v: String) = _state.update { it.copy(run = it.run.update(v.take(12), Validators::run)) }
+    fun onRunBlur() = _state.update { it.copy(run = it.run.touch(Validators::run)) }
     fun onPhone(v: String) = _state.update { it.copy(phone = it.phone.update(v, Validators::phone)) }
     fun onRegion(v: String) = _state.update {
         val region = it.region.update(v, ::validateRegion).copy(touched = true)
@@ -233,6 +238,7 @@ class QuoteFormViewModel(
         if (s.loading) return
         val v = s.copy(
             contactName = s.contactName.touch(Validators::name),
+            run = s.run.touch(Validators::run),
             phone = s.phone.touch(Validators::phone),
             region = s.region.touch(::validateRegion),
             comuna = s.comuna.touch { validateComuna(s.region.value, it) },
@@ -242,7 +248,7 @@ class QuoteFormViewModel(
             formError = null,
         )
         val u = user
-        val invalid = listOf(v.contactName, v.phone, v.region, v.comuna, v.address, v.notes).any { it.error != null } ||
+        val invalid = listOf(v.contactName, v.run, v.phone, v.region, v.comuna, v.address, v.notes).any { it.error != null } ||
             v.dateError != null || lines.value.isEmpty() || u == null
         if (invalid) {
             _state.value = v.copy(failedAttempts = s.failedAttempts + 1)
@@ -253,7 +259,7 @@ class QuoteFormViewModel(
             val summary = lines.value.joinToString("\n") { "• ${it.line.productName} ${it.line.format} x${it.line.quantity}" }
             val result = quotes.send(
                 QuoteRequest(
-                    user = u!!, contactName = v.contactName.value, phone = v.phone.value,
+                    user = u!!, contactName = v.contactName.value, run = v.run.value, phone = v.phone.value,
                     region = v.region.value, comuna = v.comuna.value, address = v.address.value,
                     delivery = v.delivery, deliveryDate = v.dateLabel, notes = v.notes.value,
                     paymentApproved = v.paymentApproved, requestKey = requestKey,
