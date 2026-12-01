@@ -3,10 +3,23 @@
 # Master Martini Mobile
 
 **Aprende, descubre y compra ingredientes para tus creaciones gastronómicas.**
+<p align="center">
 
-Aplicación Android conectada a los microservicios de Master Martini (Spring Boot): catálogo real, carrito con sugerencias, compras, clases, reseñas, favoritos y direcciones guardadas.
+<img src="https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+<img src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
+<img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+<img src="https://img.shields.io/badge/Material%203-6750A4?style=flat-square&logo=materialdesign&logoColor=white" alt="Material 3" />
+<img src="https://img.shields.io/badge/Room-1976D2?style=flat-square" alt="Room" />
+<img src="https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle" />
+<img src="https://img.shields.io/badge/JUnit-25A162?style=flat-square&logo=junit5&logoColor=white" alt="JUnit" />
+
+</p>
 
 </div>
+
+**Aprende, descubre y organiza tus ideas gastronómicas.**
+
+Aplicación Android conectada a los microservicios de Master Martini (Spring Boot): catálogo real, carrito con sugerencias, compras, clases, reseñas, favoritos y direcciones guardadas.
 
 ---
 
@@ -32,6 +45,22 @@ La app comparte el backend con la página web del proyecto (repositorio *Master-
 ---
 
 ## Características técnicas
+## Diseño y experiencia
+
+La interfaz utiliza una combinación de **verde oscuro, tonos crema y superficies claras** para mantener una apariencia cálida y una lectura cómoda. Las distintas secciones se conectan mediante una navegación inferior sencilla, con contenido adaptado a la pantalla del teléfono.
+
+El proyecto integra exploración de contenidos gastronómicos, consulta de productos, cotizaciones, gestión de perfil y almacenamiento local de información.
+
+## Funcionalidades principales
+
+### 1. Inicio: un espacio para inspirarse
+
+La pantalla principal presenta un saludo personalizado y una selección de contenido destacado:
+
+- **Video de templado de chocolate:** se reproduce dentro de la aplicación, con opciones para pausar, adelantar y retroceder.
+- **Recetas de temporada:** dos tarjetas que muestran una preparación, su fotografía y tiempo estimado.
+- **Explora por especialidad:** accesos a categorías como panadería, pastelería, chocolatería y heladería.
+- **Accesos a otras actividades:** enlaces internos para seguir explorando el contenido disponible.
 
 | Área | Implementación |
 |---|---|
