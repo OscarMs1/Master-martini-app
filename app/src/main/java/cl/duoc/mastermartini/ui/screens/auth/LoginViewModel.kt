@@ -29,7 +29,7 @@ class LoginViewModel(private val users: UserRepository) : ViewModel() {
     private val _loggedIn = Channel<Unit>(Channel.BUFFERED)
     val loggedIn = _loggedIn.receiveAsFlow()
 
-    fun onEmailChange(v: String) = _state.update { it.copy(email = it.email.update(v, Validators::email), formError = null) }
+    fun onEmailChange(v: String) = _state.update { it.copy(email = it.email.update(Validators.cleanEmail(v), Validators::email), formError = null) }
     fun onPasswordChange(v: String) = _state.update { it.copy(password = it.password.update(v, Validators::loginPassword), formError = null) }
     fun onEmailBlur() = _state.update { it.copy(email = it.email.touch(Validators::email)) }
 

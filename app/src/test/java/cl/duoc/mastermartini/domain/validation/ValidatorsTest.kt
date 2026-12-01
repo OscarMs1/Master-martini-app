@@ -20,6 +20,11 @@ class ValidatorsTest {
         assertFalse(Validators.email("rosa@").isValid)
         assertFalse(Validators.email("rosa.cl").isValid)
         assertTrue(Validators.email("rosa@ejemplo.cl").isValid)
+        // Caracteres invisibles que mete el teclado no deben invalidar el correo.
+        assertTrue(Validators.email("admin@gmail.com​").isValid)
+        assertTrue(Validators.email("admin @gmail.com ").isValid)
+        assertTrue(Validators.email("admin＠gmail.com").isValid)
+        assertEquals("admin@gmail.com", Validators.cleanEmail("﻿ admin@gmail.com​"))
     }
 
     @Test fun `telefono celular chileno`() {

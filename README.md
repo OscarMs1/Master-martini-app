@@ -14,7 +14,30 @@ Aplicación Android conectada a los microservicios de Master Martini (Spring Boo
 
 **Master Martini Mobile** es una aplicación Android desarrollada a partir del caso semestral de **Master Martini Chile**, empresa que comercializa ingredientes para panadería, pastelería, chocolatería y heladería.
 
-La app comparte el backend con la página web del proyecto (repositorio *Master-Martini*): una misma cuenta sirve en ambos lados, y los pedidos, inscripciones, reseñas, favoritos y direcciones se ven igual en la web y en el teléfono.
+La app comparte el backend con la página web del proyecto: una misma cuenta sirve en ambos lados, y los pedidos, inscripciones, reseñas, favoritos y direcciones se ven igual en la web y en el teléfono.
+
+### Repositorios del proyecto
+
+El sistema completo está en dos repositorios que se usan juntos:
+
+| Repositorio | Contenido |
+|---|---|
+| **[Master-martini-app](https://github.com/OscarMs1/Master-martini-app)** (este) | Aplicación Android (Kotlin, Jetpack Compose). |
+| **[Master-Martini](https://github.com/OscarMs1/Master-Martini)** | Backend (microservicios Spring Boot + MySQL), página web (React) y `docker compose` que levanta todo. |
+
+Las versiones que funcionan juntas llevan el mismo tag en ambos repositorios (por ejemplo `v1.0`). El **APK firmado** listo para instalar se descarga desde la sección [Releases](https://github.com/OscarMs1/Master-martini-app/releases) de este repositorio.
+
+**Para probar todo en 3 pasos:**
+
+1. Clona el backend y levántalo (detalle en su README):
+   ```powershell
+   git clone https://github.com/OscarMs1/Master-Martini.git
+   cd Master-Martini
+   docker compose up -d --build
+   ```
+   La web queda en `http://localhost:8095` y Swagger en `http://localhost:8095/swagger-ui.html`.
+2. Instala el APK del Release en un emulador (o ejecuta este proyecto desde Android Studio).
+3. Ingresa con una cuenta nueva («Créala aquí») o con la de administración (ver [Acceso de administración](#acceso-de-administración)).
 
 ### ¿Qué se puede hacer en la aplicación?
 
@@ -118,7 +141,7 @@ Master-martini-app-felipe/
 
 - **Android Studio** con **Android SDK 35** y **JDK 17 o 21**.
 - Un emulador o un teléfono Android 8.0 (API 26) o superior.
-- El **backend** de Master Martini corriendo. Desde el repositorio del backend: `docker compose up -d --build` (queda en `http://localhost:8095`).
+- El **backend** de Master Martini corriendo. Desde el [repositorio del backend](https://github.com/OscarMs1/Master-Martini): `docker compose up -d --build` (queda en `http://localhost:8095`).
 
 ### Ejecutar en el emulador
 

@@ -81,7 +81,7 @@ class RegisterViewModel(private val users: UserRepository, val regions: RegionCa
     val events = _events.receiveAsFlow()
 
     fun onNameChange(v: String) = _state.update { it.copy(name = it.name.update(v, Validators::name)) }
-    fun onEmailChange(v: String) = _state.update { it.copy(email = it.email.update(v, Validators::email)) }
+    fun onEmailChange(v: String) = _state.update { it.copy(email = it.email.update(Validators.cleanEmail(v), Validators::email)) }
     fun onPhoneChange(v: String) = _state.update { it.copy(phone = it.phone.update(v, Validators::phone)) }
     fun onRunChange(v: String) = _state.update { it.copy(run = it.run.update(v.take(12), Validators::run)) }
     fun onRunBlur() = _state.update { it.copy(run = it.run.touch(Validators::run)) }
