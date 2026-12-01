@@ -9,6 +9,7 @@ import cl.duoc.mastermartini.data.remote.MealDbClient
 import cl.duoc.mastermartini.data.remote.MlKitRecipeTranslator
 import cl.duoc.mastermartini.data.remote.TokenStore
 import cl.duoc.mastermartini.data.repository.AddressRepository
+import cl.duoc.mastermartini.data.repository.AssistantRepository
 import cl.duoc.mastermartini.data.repository.ClassRepository
 import cl.duoc.mastermartini.data.repository.FavoriteRepository
 import cl.duoc.mastermartini.data.repository.ContentRepository
@@ -57,6 +58,8 @@ class AppContainer(context: Context) {
     val addresses = AddressRepository(api)
     val favorites = FavoriteRepository(api)
     val reviews = ReviewRepository(api)
+    /** Asistente virtual "Martini" (el chatbot de la web, en el backend). */
+    val assistant = AssistantRepository(api)
     /** API externa pública (TheMealDB) con traducción al español en el dispositivo (ML Kit). */
     val worldRecipes = WorldRecipeRepository(MealDbClient(), MlKitRecipeTranslator())
 

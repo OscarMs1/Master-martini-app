@@ -32,6 +32,9 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +75,8 @@ import cl.duoc.mastermartini.ui.screens.learn.LearnDetailScreen
 import cl.duoc.mastermartini.ui.screens.learn.LearnScreen
 import cl.duoc.mastermartini.ui.screens.learn.WorldDessertDetailScreen
 import cl.duoc.mastermartini.ui.screens.learn.WorldDessertsScreen
+import cl.duoc.mastermartini.domain.AssistantLink
+import cl.duoc.mastermartini.ui.screens.assistant.AssistantScreen
 import cl.duoc.mastermartini.ui.screens.services.BookingScreen
 import cl.duoc.mastermartini.ui.screens.services.ServicesScreen
 
@@ -93,6 +98,7 @@ object Routes {
     const val REVIEWS = "catalog/product/{id}/reviews"
     const val WORLD_DESSERTS = "learn/world"
     const val WORLD_DESSERT = "learn/world/{id}"
+    const val ASSISTANT = "assistant"
 
     fun learn(tab: String? = null, category: String? = null): String = buildString {
         append("learn")
@@ -135,6 +141,8 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
     val backStack by navController.currentBackStackEntryAsState()
     val currentDestination = backStack?.destination
     val showBottomBar = currentDestination?.route in (TABS.map { it.route } + Routes.SERVICES)
+    // Botón del asistente en las pestañas; en Catálogo no, para no tapar la barra del carrito.
+    val showAssistant = showBottomBar && currentDestination?.route != Routes.CATALOG
 
     // Si la sesión termina sola (refresh token vencido o revocado), se vuelve al login.
     androidx.compose.runtime.LaunchedEffect(isLogged) {
@@ -162,6 +170,17 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            AnimatedVisibility(visible = showAssistant, enter = fadeIn(), exit = fadeOut()) {
+                // Botón pequeño y de color suave: está disponible sin tapar el contenido.
+                SmallFloatingActionButton(
+                    onClick = { navController.navigate(Routes.ASSISTANT) },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp, pressedElevation = 6.dp),
+                ) { Icon(Icons.Outlined.SupportAgent, contentDescription = "Pregúntale a Martini, el asistente virtual") }
+            }
+        },
         bottomBar = {
             AnimatedVisibility(
                 visible = showBottomBar,
@@ -357,6 +376,23 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
                 WorldDessertDetailScreen(
                     onBack = { navController.popBackStack() },
                     onOpenCatalog = { goToTab(Routes.CATALOG) },
+                )
+            }
+            composable(
+                Routes.ASSISTANT,
+                enterTransition = { pushEnter() }, exitTransition = { pushExit() },
+                popEnterTransition = { popEnter() }, popExitTransition = { popExit() },
+            ) {
+                AssistantScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenLink = { link ->
+                        when (link) {
+                            AssistantLink.CATALOG -> goToTab(Routes.CATALOG)
+                            AssistantLink.CLASSES -> goToTab(Routes.SERVICES)
+                            AssistantLink.ACCOUNT -> goToTab(Routes.ACCOUNT)
+                            AssistantLink.CART -> navController.navigate(Routes.QUOTE)
+                        }
+                    },
                 )
             }
         }

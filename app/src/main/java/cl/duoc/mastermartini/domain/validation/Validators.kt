@@ -58,8 +58,17 @@ object Validators {
         }
     }
 
+    /**
+     * Quita lo que no puede ir en un correo pero el teclado a veces inserta sin que se vea:
+     * espacios (incluido el no separable), caracteres invisibles (U+200B, U+FEFF…) y variantes
+     * de ancho completo ("＠" → "@").
+     */
+    fun cleanEmail(value: String): String =
+        java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKC)
+            .filterNot { it.isWhitespace() || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+
     fun email(value: String): ValidationResult {
-        val v = value.trim()
+        val v = cleanEmail(value)
         return when {
             v.isEmpty() -> ValidationResult.fail("Ingresa tu correo")
             !EMAIL_REGEX.matches(v) -> ValidationResult.fail("Formato inválido (ej: correo@ejemplo.cl)")

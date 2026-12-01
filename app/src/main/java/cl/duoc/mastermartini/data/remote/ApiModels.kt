@@ -186,5 +186,10 @@ data class OpinionBody(val puntuacion: Int, val comentario: String)
 
 data class ContactoBody(val nombre: String, val email: String, val asunto: String, val mensaje: String)
 
+/** Un turno de la conversación con el asistente: rol "user" o "assistant". */
+data class AsistenteMensaje(val rol: String, val texto: String)
+data class AsistenteBody(val mensajes: List<AsistenteMensaje>)
+data class AsistenteDto(val respuesta: String?)
+
 /** Error estándar del backend: {"message": "...", "fields": {"campo": "mensaje"}} */
 data class ErrorDto(val message: String?, val fields: Map<String, String>?)

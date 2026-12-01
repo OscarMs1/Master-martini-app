@@ -29,6 +29,8 @@ enum class Delivery(val api: String, val label: String) {
 data class QuoteRequest(
     val user: User,
     val contactName: String,
+    /** RUN del comprador: el del perfil o el que escribió en el formulario si su cuenta no tiene. */
+    val run: String,
     val phone: String,
     val region: String,
     val comuna: String,
@@ -128,7 +130,7 @@ class QuoteRepository(
                         requestKey = request.requestKey,
                         nombre = request.contactName.trim(),
                         email = request.user.email,
-                        run = request.user.run,
+                        run = request.run.trim(),
                         telefono = request.phone.trim(),
                         region = request.region,
                         comuna = request.comuna,
@@ -140,12 +142,19 @@ class QuoteRepository(
                 )
             }
         } catch (e: ApiException) {
-            return OrderResult.Failed(e.message)
+            return OrderResult.Failed(errorMessage(e))
         }
         val entity = pedido.toEntity(id, request.deliveryDate, request.notes.trim())
         val approved = pedido.estado == "APROBADO"
         if (approved) dao.saveAndClear(entity) else dao.insertQuote(entity)
         return OrderResult.Sent(code(pedido.id), approved, pedido.total)
+    }
+
+    /** Si el backend indica qué campos rechazó, se nombran para que el usuario sepa qué corregir. */
+    private fun errorMessage(e: ApiException): String {
+        if (e.fields.isEmpty()) return e.message
+        val names = e.fields.keys.map { FIELD_NAMES[it] ?: it }.distinct()
+        return "Revisa: ${names.joinToString(", ")}."
     }
 
     /** Trae los pedidos de la cuenta (también los hechos desde la página web). */
@@ -195,4 +204,13 @@ class QuoteRepository(
     }
 
     private fun code(id: Long) = "PED-%04d".format(id)
+
+    private companion object {
+        /** Nombres de los campos del backend tal como aparecen en el formulario. */
+        val FIELD_NAMES = mapOf(
+            "nombre" to "nombre de contacto", "email" to "correo", "run" to "RUN",
+            "telefono" to "teléfono", "region" to "región", "comuna" to "comuna",
+            "direccion" to "dirección", "entrega" to "tipo de entrega", "items" to "productos del carrito",
+        )
+    }
 }
