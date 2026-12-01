@@ -70,6 +70,8 @@ import cl.duoc.mastermartini.ui.screens.catalog.QuoteFormScreen
 import cl.duoc.mastermartini.ui.screens.home.HomeScreen
 import cl.duoc.mastermartini.ui.screens.learn.LearnDetailScreen
 import cl.duoc.mastermartini.ui.screens.learn.LearnScreen
+import cl.duoc.mastermartini.ui.screens.learn.WorldDessertDetailScreen
+import cl.duoc.mastermartini.ui.screens.learn.WorldDessertsScreen
 import cl.duoc.mastermartini.ui.screens.services.BookingScreen
 import cl.duoc.mastermartini.ui.screens.services.ServicesScreen
 
@@ -89,6 +91,8 @@ object Routes {
     const val ADMIN_CATALOG = "catalog/admin"
     const val ADDRESSES = "account/addresses"
     const val REVIEWS = "catalog/product/{id}/reviews"
+    const val WORLD_DESSERTS = "learn/world"
+    const val WORLD_DESSERT = "learn/world/{id}"
 
     fun learn(tab: String? = null, category: String? = null): String = buildString {
         append("learn")
@@ -99,6 +103,7 @@ object Routes {
     }
     fun learnDetail(id: String) = "learn/detail/$id"
     fun booking(id: String) = "booking/$id"
+    fun worldDessert(id: String) = "learn/world/${Uri.encode(id)}"
     fun reviews(productId: String) = "catalog/product/${Uri.encode(productId)}/reviews"
 }
 
@@ -239,7 +244,10 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
                     navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { TabFrame {
-                LearnScreen(onOpenContent = { navController.navigate(Routes.learnDetail(it)) })
+                LearnScreen(
+                    onOpenContent = { navController.navigate(Routes.learnDetail(it)) },
+                    onOpenWorldDesserts = { navController.navigate(Routes.WORLD_DESSERTS) },
+                )
             } }
             composable(Routes.CATALOG) { TabFrame {
                 CatalogScreen(
@@ -329,6 +337,27 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
                 popEnterTransition = { popEnter() }, popExitTransition = { popExit() },
             ) {
                 ProductReviewsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                Routes.WORLD_DESSERTS,
+                enterTransition = { pushEnter() }, exitTransition = { pushExit() },
+                popEnterTransition = { popEnter() }, popExitTransition = { popExit() },
+            ) {
+                WorldDessertsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { navController.navigate(Routes.worldDessert(it)) },
+                )
+            }
+            composable(
+                Routes.WORLD_DESSERT,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                enterTransition = { pushEnter() }, exitTransition = { pushExit() },
+                popEnterTransition = { popEnter() }, popExitTransition = { popExit() },
+            ) {
+                WorldDessertDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenCatalog = { goToTab(Routes.CATALOG) },
+                )
             }
         }
     }

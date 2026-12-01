@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -22,6 +24,19 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"${apiUrl.trimEnd('/')}/\"")
     }
 
+    // Firma del APK: los datos de la llave se leen de keystore.properties (raíz del proyecto),
+    // que NO se sube a GitHub. Ver README → "Generar el APK firmado".
+    val keystoreFile = rootProject.file("keystore.properties")
+    val firma = if (keystoreFile.exists()) {
+        val props = Properties().apply { keystoreFile.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    } else null
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -29,7 +44,20 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Sin keystore.properties se genera app-release-unsigned.apk (sin firmar).
+            signingConfig = firma
         }
+        // Igual que release (firmado, sin depuración) pero acepta http hacia el backend local
+        // (10.0.2.2): sirve para la presentación con el backend en Docker en el mismo computador.
+        create("demo") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            signingConfig = firma
+        }
+    }
+    sourceSets {
+        // demo usa la configuración de red de debug (permite http solo hacia 10.0.2.2 y localhost).
+        getByName("demo").res.srcDirs("src/debug/res")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -76,6 +104,8 @@ dependencies {
     implementation(libs.okhttp)
     // Fotos de productos desde el servidor
     implementation(libs.coil.compose)
+    // Traducción al español en el dispositivo (recetas de la API externa TheMealDB)
+    implementation(libs.mlkit.translate)
 
     // Persistencia local
     implementation(libs.androidx.room.runtime)

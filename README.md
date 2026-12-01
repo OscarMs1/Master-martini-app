@@ -2,6 +2,7 @@
 
 # Master Martini Mobile
 
+**Aprende, descubre y compra ingredientes para tus creaciones gastronómicas.**
 <p align="center">
 
 <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
@@ -18,34 +19,32 @@
 
 **Aprende, descubre y organiza tus ideas gastronómicas.**
 
-Aplicación móvil para explorar recetas, conocer técnicas de preparación, consultar productos y participar en actividades relacionadas con el mundo de la gastronomía.
-
-**Desarrollo de Aplicaciones Móviles · DSY1105**  
-**Ingeniería Informática · Duoc UC · Evaluación Parcial 2**
+Aplicación Android conectada a los microservicios de Master Martini (Spring Boot): catálogo real, carrito con sugerencias, compras, clases, reseñas, favoritos y direcciones guardadas.
 
 ---
 
 ## Acerca del proyecto
 
-**Master Martini Mobile** es una aplicación Android desarrollada a partir del caso semestral de **Master Martini Chile**, una empresa vinculada a la comercialización de ingredientes e insumos para el sector alimentario.
+**Master Martini Mobile** es una aplicación Android desarrollada a partir del caso semestral de **Master Martini Chile**, empresa que comercializa ingredientes para panadería, pastelería, chocolatería y heladería.
 
-La propuesta reúne en un mismo lugar información que puede ser útil para emprendedores, estudiantes y profesionales de panadería, pastelería, chocolatería y heladería. La idea es que una persona pueda encontrar inspiración para nuevas preparaciones, guardar contenido de interés, consultar productos y organizar solicitudes desde su teléfono.
-
-El proyecto se centra especialmente en ofrecer una experiencia **fácil de entender, cómoda de navegar y visualmente clara**, con secciones diferenciadas, fotografías gastronómicas y opciones de accesibilidad.
+La app comparte el backend con la página web del proyecto (repositorio *Master-Martini*): una misma cuenta sirve en ambos lados, y los pedidos, inscripciones, reseñas, favoritos y direcciones se ven igual en la web y en el teléfono.
 
 ### ¿Qué se puede hacer en la aplicación?
 
 | Función | ¿Para qué sirve? |
 |---|---|
-| **Inicio** | Descubrir un video técnico, dos recetas de temporada y accesos a distintas especialidades. |
-| **Aprende** | Consultar recetas, fichas técnicas y cursos, utilizar filtros y guardar favoritos. |
-| **Catálogo** | Explorar insumos, revisar sus formatos y añadir productos a una cotización. |
-| **Servicios** | Conocer actividades y registrar solicitudes de demostración o reserva. |
-| **Mi cuenta** | Editar el perfil, revisar información guardada y cambiar preferencias. |
-| **Administración** | Gestionar los productos del catálogo con una cuenta que tenga el permiso correspondiente. |
+| **Inicio** | Video técnico, recetas de temporada, accesos por especialidad y próximas clases. |
+| **Aprende** | Recetas, técnicas y cursos con filtros, favoritos y progreso. Incluye **Recetas con nuestros productos**: ideas de todo el mundo (TheMealDB) que usan los insumos del catálogo, en español. |
+| **Catálogo** | Productos del backend con precio, stock y descuentos; favoritos (♥), opiniones con estrellas y carrito. |
+| **Carrito y compra** | Sugerencias según lo que llevas («Se usa junto a…»), clases relacionadas, despacho a cualquiera de las 16 regiones y pago simulado. |
+| **Clases** | Clases del taller con cupos; inscripción desde Servicios o directamente desde el carrito. |
+| **Reseñas** | Opiniones con **editor de texto enriquecido TipTap** (negrita, cursiva y listas), una por producto, editables. |
+| **Mi cuenta** | Perfil, pedidos (con «Repetir pedido»), inscripciones, favoritos, hasta 5 direcciones guardadas y preferencias. |
+| **Administración** | Edición del catálogo con fotos, solo para cuentas con rol `ADMINISTRADOR` en el backend. |
 
 ---
 
+## Características técnicas
 ## Diseño y experiencia
 
 La interfaz utiliza una combinación de **verde oscuro, tonos crema y superficies claras** para mantener una apariencia cálida y una lectura cómoda. Las distintas secciones se conectan mediante una navegación inferior sencilla, con contenido adaptado a la pantalla del teléfono.
@@ -63,44 +62,82 @@ La pantalla principal presenta un saludo personalizado y una selección de conte
 - **Explora por especialidad:** accesos a categorías como panadería, pastelería, chocolatería y heladería.
 - **Accesos a otras actividades:** enlaces internos para seguir explorando el contenido disponible.
 
-El video se encuentra incluido en los recursos de la aplicación, por lo que no necesita abrir YouTube para reproducirse.
+| Área | Implementación |
+|---|---|
+| **Interfaz** | Jetpack Compose con **Material 3**: tema propio (`ui/theme`), modo alto contraste y texto ampliado. |
+| **Formularios** | Validación por campo con reglas compartidas en `domain/validation/Validators.kt` (RUN chileno, correo, teléfono, contraseña, cantidades, direcciones y fechas). |
+| **Navegación** | Navigation Compose con barra inferior, rutas con parámetros y transiciones animadas (`ui/navigation`). |
+| **Estado** | Arquitectura **MVVM**: cada pantalla tiene su ViewModel con `StateFlow`. |
+| **Datos locales** | **Room** (carrito, reservas y usuarios), **DataStore** (sesión y preferencias) y almacenamiento seguro de tokens. |
+| **Backend** | Microservicios **Spring Boot** mediante Retrofit + OkHttp, con JWT y renovación automática de la sesión. |
+| **API externa** | **TheMealDB**: recetas del mundo relacionadas con los productos del catálogo, traducidas al español en el dispositivo (ML Kit). |
+| **Pruebas** | Pruebas unitarias con JUnit y MockWebServer (`app/src/test`). |
+| **Distribución** | APK firmado con llave fuera del repositorio (`release` y `demo`). |
 
-### 2. Aprende: recetas, técnicas y cursos
+---
 
-En esta sección es posible consultar distintos tipos de contenido gastronómico.
+## Arquitectura
 
-**Recetas:** incluyen información de la preparación, tiempo aproximado y pasos de elaboración cuando corresponda.  
-**Técnicas:** presentan explicaciones de procedimientos utilizados en el rubro gastronómico.  
-**Cursos:** permiten revisar módulos y llevar un seguimiento del avance.
+```text
+┌───────────────────────────── App Android (este repositorio) ─────────────────────────────┐
+│  Compose + Material 3  →  ViewModels (StateFlow)  →  Repositorios                         │
+│                                                     ├─ Room / DataStore (local)            │
+│                                                     ├─ ApiClient (Retrofit + JWT) ───────┐ │
+│                                                     └─ MealDbClient (Retrofit) ──────┐   │ │
+└──────────────────────────────────────────────────────────────────────────────────────┼───┼─┘
+                                                                                       │   │
+                                  https://www.themealdb.com/api/json/v1/1/  ◄──────────┘   │
+                                                                                           ▼
+                         ┌──────────── Backend Master Martini (Spring Boot, Docker) ────────────┐
+                         │  auth-usuarios  (puerta de entrada :8095, login, JWT, direcciones)    │
+                         │     ├─► catalogo         productos, imágenes, favoritos, reseñas      │
+                         │     ├─► pedidos          compras y pago simulado                      │
+                         │     └─► clases-contacto  clases, inscripciones y contacto             │
+                         │  MySQL                                                                 │
+                         └────────────────────────────────────────────────────────────────────────┘
+```
 
-Además, la sección cuenta con:
+- La app habla solo con la puerta de entrada (`auth-usuarios`), igual que la web; esta reenvía cada ruta al microservicio que corresponde.
+- **Seguridad:** el access token dura 15 minutos; si vence, `ApiClient` lo renueva una sola vez con el refresh token y repite la solicitud. Si la renovación falla, se cierra la sesión. El rol de administrador lo decide el backend.
+- **TipTap:** el editor de reseñas es el mismo de la web, empaquetado en `app/src/main/assets/tiptap` (funciona sin internet) y mostrado en un WebView. Su código fuente está en `tiptap-editor/`.
 
-- Búsqueda de contenidos.
-- Filtros por tipo y categoría.
-- Lista de favoritos.
-- Progreso de aprendizaje guardado en el dispositivo.
-- Pantallas de detalle con información relacionada con cada contenido.
+### Rutas del backend que usa la app
 
-### 3. Catálogo: productos e insumos
+| Área | Rutas (`/api/v1/…`) |
+|---|---|
+| Cuenta | `POST auth/token`, `POST auth/registro`, `GET auth/me`, `POST auth/refresh`, `POST auth/logout` |
+| Catálogo | `GET/POST productos`, `PUT/DELETE productos/{id}`, `POST admin/imagenes` |
+| Compras | `POST pedidos`, `GET pedidos/mis-pedidos` |
+| Clases | `GET clases`, `POST inscripciones`, `GET inscripciones/mis-inscripciones` |
+| Direcciones | `GET/POST direcciones`, `DELETE direcciones/{id}` |
+| Favoritos | `GET favoritos`, `POST/DELETE favoritos/{id}` |
+| Reseñas | `GET/POST resenas/producto/{id}`, `DELETE resenas/{id}` |
+| Contacto | `POST contactos` |
 
-El catálogo presenta **nueve productos iniciales de referencia**, organizados por categoría. Cada tarjeta muestra su nombre, fotografía y formatos disponibles.
+La documentación completa de la API está en Swagger del backend: `http://localhost:8095/swagger-ui.html`.
 
-Los usuarios pueden buscar productos, filtrar categorías, elegir formatos y cantidades, y preparar una **cotización local** que pueden consultar posteriormente. Este proceso representa un flujo académico de solicitud; no realiza pagos ni envía órdenes comerciales a la empresa.
+### Organización de los archivos
 
-### 4. Servicios y actividades
-
-La aplicación incluye un espacio para consultar actividades gastronómicas y registrar solicitudes relacionadas con demostraciones o reservas. Los formularios incorporan validaciones y mensajes para guiar al usuario durante el ingreso de datos.
-
-### 5. Mi cuenta y personalización
-
-Cada cliente puede registrarse e iniciar sesión para utilizar las funciones asociadas a su perfil:
-
-- Consultar y editar su información de contacto.
-- Indicar su tipo de negocio e intereses.
-- Cambiar su fotografía desde la cámara o la galería.
-- Revisar sus cotizaciones y solicitudes guardadas.
-- Utilizar opciones de texto ampliado y alto contraste.
-- Cerrar sesión al terminar.
+```text
+Master-martini-app-felipe/
+├── app/
+│   ├── src/main/java/cl/duoc/mastermartini/
+│   │   ├── data/
+│   │   │   ├── local/        Room (entidades, DAO), DataStore, regiones y comunas
+│   │   │   ├── model/        Modelos que usan las pantallas
+│   │   │   ├── remote/       Retrofit: backend (ApiClient) y API externa (MealDbClient)
+│   │   │   └── repository/   Fuente única de datos para los ViewModels
+│   │   ├── device/           Cámara, fotos, notificaciones, compartir y llamadas
+│   │   ├── domain/           Validaciones, recomendaciones del carrito, HTML de reseñas
+│   │   ├── ui/               Pantallas Compose, ViewModels, navegación y tema
+│   │   └── AppContainer.kt   Crea y comparte los repositorios (inyección manual)
+│   ├── src/main/assets/      Regiones/comunas (16 regiones) y editor TipTap
+│   ├── src/debug/            Permite http solo hacia el backend local (10.0.2.2)
+│   └── src/test/             Pruebas unitarias
+├── tiptap-editor/            Fuente del editor de reseñas y script para empaquetarlo
+├── docs/                     Pruebas, evidencias y fuentes de recursos
+└── keystore.properties.example
+```
 
 ---
 
@@ -108,38 +145,53 @@ Cada cliente puede registrarse e iniciar sesión para utilizar las funciones aso
 
 ### Antes de comenzar
 
-Se necesita:
+- **Android Studio** con **Android SDK 35** y **JDK 17 o 21**.
+- Un emulador o un teléfono Android 8.0 (API 26) o superior.
+- El **backend** de Master Martini corriendo. Desde el repositorio del backend: `docker compose up -d --build` (queda en `http://localhost:8095`).
 
-- **Android Studio** instalado.
-- **Android SDK 35** configurado.
-- **JDK 17 o 21**.
-- Un dispositivo Android o un emulador para ejecutar la aplicación.
-- Conexión a internet durante la primera sincronización, si Gradle necesita descargar dependencias.
+### Ejecutar en el emulador
 
-### Abrir el proyecto en Android Studio
+1. Abre la carpeta del proyecto en Android Studio (**File → Open**) y espera la sincronización de Gradle.
+2. Inicia el backend con Docker.
+3. Elige un emulador, la configuración **`app`** y presiona **Run**.
 
-1. Descarga y extrae el ZIP del proyecto.
-2. Abre **Android Studio** y selecciona **File → Open**.
-3. Elige la carpeta **`MASTER_MARTINI_MOBILE_EP2`**, que contiene `settings.gradle.kts`.
-4. Deja que Android Studio termine de sincronizar el proyecto con Gradle.
-5. En la parte superior, selecciona un emulador (por ejemplo, Pixel) o un teléfono Android conectado.
-6. Asegúrate de que la configuración elegida sea **`app`** y presiona **Run**.
+El emulador ve al computador como `10.0.2.2`, por eso la app usa `http://10.0.2.2:8095/` por defecto.
 
-La aplicación se instalará y abrirá en el dispositivo seleccionado si la compilación finaliza correctamente.
+### Usar otro servidor
 
-### Generar una APK
+La dirección del backend se cambia al compilar, sin tocar el código:
 
-Si se necesita instalar la aplicación directamente en un teléfono Android:
-
-1. Abre el menú **Build** de Android Studio.
-2. Selecciona **Build Bundle(s) / APK(s) → Build APK(s)** (el texto puede variar según la versión).
-3. Cuando termine la compilación, busca el archivo:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
+```powershell
+.\gradlew.bat :app:assembleRelease -PmmApiUrl=https://tu-servidor.cloudfront.net/
 ```
 
-Es una **APK de pruebas**, adecuada para instalar y revisar el proyecto. El código fuente debe conservarse para su evaluación y modificaciones.
+También se puede dejar fija con `mmApiUrl=...` en `gradle.properties`. La versión **release** solo permite **HTTPS**.
+
+### Generar el APK firmado
+
+La llave de firma **no se sube a GitHub** (`keystore.properties` y `*.jks` están en `.gitignore`).
+
+1. Crea la llave una sola vez (pide una contraseña; guárdala, sin ella no se pueden publicar actualizaciones):
+
+   ```powershell
+   keytool -genkeypair -v -keystore master-martini-release.jks -alias mastermartini -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. Copia `keystore.properties.example` como `keystore.properties` y completa la contraseña.
+3. Genera el APK:
+
+   | Comando | Resultado | Uso |
+   |---|---|---|
+   | `.\gradlew.bat :app:assembleRelease -PmmApiUrl=https://…/` | `app/build/outputs/apk/release/app-release.apk` | Versión final, backend con HTTPS (por ejemplo, en AWS). |
+   | `.\gradlew.bat :app:assembleDemo` | `app/build/outputs/apk/demo/app-demo.apk` | Igual que release y firmada, pero acepta el backend local del emulador. Para la presentación. |
+
+4. Comprueba la firma:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\build-tools\35.0.0\apksigner.bat" verify --print-certs app\build\outputs\apk\demo\app-demo.apk
+   ```
+
+En Android Studio también se puede usar **Build → Generate Signed App Bundle / APK…** con la misma llave.
 
 ---
 
@@ -147,119 +199,52 @@ Es una **APK de pruebas**, adecuada para instalar y revisar el proyecto. El cód
 
 | Paso | Qué revisar | Resultado esperado |
 |---|---|---|
-| **1** | Crear una cuenta de cliente | El registro valida los datos y permite entrar a la app. |
-| **2** | Abrir Inicio y reproducir el video | El video aparece dentro de su tarjeta y se puede controlar. |
-| **3** | Entrar a Aprende y usar la búsqueda | Se muestran los contenidos relacionados con la búsqueda y el filtro. |
-| **4** | Guardar una receta en favoritos | La selección se conserva al volver a la sección. |
-| **5** | Completar un módulo de curso | El progreso se actualiza y queda guardado. |
-| **6** | Agregar productos a una cotización | Los productos, cantidades y formatos quedan registrados. |
-| **7** | Editar el perfil y escoger una foto | Los cambios se reflejan en la cuenta. |
-| **8** | Cerrar y volver a abrir la aplicación | La información guardada localmente se mantiene. |
-
-Para las pruebas de registro, perfil y cotizaciones, utiliza información ficticia.
-
----
-
-## ¿Cómo está construido?
-
-El proyecto está desarrollado en **Kotlin**, usando herramientas habituales del desarrollo Android.
-
-| Tecnología | Uso dentro de Master Martini Mobile |
-|---|---|
-| **Kotlin** | Lenguaje principal de la aplicación. |
-| **Jetpack Compose** | Construcción de pantallas, tarjetas, formularios y botones. |
-| **Material 3** | Estilos y componentes visuales. |
-| **Navigation Compose** | Movimiento entre las diferentes pantallas. |
-| **ViewModel** | Organización del estado y de la información utilizada por las vistas. |
-| **Room** | Almacenamiento local de datos de la aplicación. |
-| **DataStore** | Guardado de preferencias y configuraciones. |
-| **Media3 ExoPlayer** | Reproducción del video técnico dentro de Inicio. |
-| **JUnit** | Pruebas automáticas de parte de la lógica del proyecto. |
-
-### Organización de los archivos
-
-El código está distribuido por funciones, para que sea más fácil ubicar las pantallas y mantener el proyecto:
-
-```text
-MASTER_MARTINI_MOBILE_EP2/
-│
-├── app/
-│   ├── src/main/
-│   │   ├── java/cl/duoc/mastermartini/
-│   │   │   ├── data/          Modelos, base de datos y repositorios
-│   │   │   ├── device/        Cámara, imágenes y otras funciones del celular
-│   │   │   ├── domain/        Validaciones y reglas de la aplicación
-│   │   │   └── ui/            Pantallas, navegación y diseño
-│   │   └── res/              Fotografías, íconos, textos y video
-│   └── src/test/             Pruebas del proyecto
-│
-├── docs/                     Material complementario
-├── gradle/                   Configuración de Gradle
-├── build.gradle.kts
-├── settings.gradle.kts
-└── README.md
-```
-
-El proyecto sigue una organización **MVVM**: las pantallas muestran la información, los ViewModels coordinan sus estados y los repositorios se encargan de acceder a los datos.
+| **1** | Crear una cuenta e iniciar sesión | Validaciones por campo; la misma cuenta funciona en la web. |
+| **2** | Catálogo: marcar ♥ y filtrar «Favoritos» | El favorito aparece también en Mi cuenta y en la web. |
+| **3** | Agregar productos y abrir el carrito | Aparecen «Completa tu pedido» y clases relacionadas. |
+| **4** | Comprar con despacho y «Guardar en Mis direcciones» | Pedido creado; la dirección queda disponible para la próxima compra. |
+| **5** | «Ver opiniones» de un producto y publicar una reseña con negrita y lista | Se ve con formato en la app y en la ficha del producto en la web. |
+| **6** | Aprende → **Recetas con nuestros productos** | Recetas en español agrupadas por producto; el detalle sugiere los productos del catálogo que se pueden usar. |
+| **7** | Mi cuenta → «Repetir pedido» | Los productos con stock vuelven al carrito. |
+| **8** | Cerrar y abrir la app | La sesión, preferencias y carrito se conservan. |
 
 ---
 
 ## Acceso de administración
 
-Además de las cuentas normales, el proyecto incluye **una cuenta administrativa de pruebas** para gestionar el catálogo. Se utiliza el **mismo inicio de sesión** que los clientes.
+El administrador es una cuenta del **backend** con rol `ADMINISTRADOR`. En una instalación nueva el correo es el de `ADMIN_EMAIL` (por defecto `admin@gmail.com`) y la contraseña la define `ADMIN_PASSWORD` en el archivo privado `.env` del backend; **no forma parte de este repositorio**.
 
-| Dato | Credencial |
-|---|---|
-| **Correo electrónico** | `admin@gmail.com` |
-| **Contraseña** | `admin123` |
-
-**Para entrar al panel:** inicia sesión con estos datos, abre **Mi cuenta** y selecciona **Panel de administración**.
-
-Desde ahí se pueden **agregar, editar, eliminar o restaurar productos**, así como seleccionar una fotografía desde el dispositivo. El botón de administración no aparece en las cuentas de cliente.
-
-> Esta cuenta está incluida únicamente para probar el proyecto en clases. Su acceso funciona de manera local; no debe reutilizarse como sistema de seguridad para una aplicación pública.
+Con esa cuenta, **Mi cuenta → Panel de administración** permite crear, editar y eliminar productos y subir fotos. Las cuentas de cliente no ven el panel y el backend rechaza sus cambios.
 
 ---
 
-## Pruebas y aspectos a revisar
-
-El proyecto contiene pruebas de validaciones, filtros, contenidos de Inicio y reglas asociadas al acceso administrativo. También se incluyen documentos de apoyo para revisar las funcionalidades durante la evaluación.
-
-Si quieres ejecutar las pruebas desde la terminal de Android Studio, utiliza:
+## Pruebas
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-**Antes de entregar:** es importante comprobar en un emulador o teléfono que la aplicación compile, que las pantallas funcionen, que el video permita adelantar y retroceder sin mover los controles y que los cambios del catálogo se guarden correctamente.
+El detalle de cada prueba y la lista de comprobación en emulador están en [`docs/PRUEBAS.md`](docs/PRUEBAS.md).
 
 Documentación complementaria:
 
-- [`docs/PRUEBAS.md`](docs/PRUEBAS.md) — pruebas y comprobaciones recomendadas.
-- [`docs/EVIDENCIA_RUBRICA.md`](docs/EVIDENCIA_RUBRICA.md) — relación entre funcionalidades y criterios de evaluación.
-- [`docs/FUENTES_RECURSOS.md`](docs/FUENTES_RECURSOS.md) — referencias de imágenes y otros recursos utilizados.
+- [`docs/PRUEBAS.md`](docs/PRUEBAS.md): pruebas unitarias y comprobaciones manuales.
+- [`docs/EVIDENCIA_RUBRICA.md`](docs/EVIDENCIA_RUBRICA.md): dónde está implementada cada funcionalidad.
+- [`docs/FUENTES_RECURSOS.md`](docs/FUENTES_RECURSOS.md): imágenes, video y API externa utilizados.
 
 ---
 
-## Equipo y entrega
+## Equipo
 
-| Información | Detalle |
+| | |
 |---|---|
-| **Carrera** | Ingeniería Informática |
-| **Asignatura** | Desarrollo de Aplicaciones Móviles |
-| **Código** | DSY1105 |
-| **Institución** | Duoc UC |
-| **Evaluación** | Parcial 2 |
-| **Caso semestral** | Master Martini Chile |
 | **Integrantes** | Felipe Zapata, Oscar Muñoz y Angel Vergara |
-
-La entrega académica considera el proyecto fuente, su documentación y las evidencias reales de trabajo colaborativo del equipo en GitHub y Trello, conforme a las instrucciones del docente.
+| **Institución** | Duoc UC · Ingeniería Informática |
+| **Caso** | Master Martini Chile |
 
 ### Alcance de esta versión
 
-Master Martini Mobile es un **proyecto académico funcional**, desarrollado para demostrar lo aprendido durante el semestre. Los usuarios, cotizaciones y solicitudes se manejan de forma local y no están conectados con los sistemas comerciales de Master Martini Chile.
-
-Las imágenes de productos son referenciales. El uso y distribución de fotografías y videos debe respetar los permisos correspondientes; sus referencias se encuentran en el documento de recursos.
+Master Martini Mobile es un **proyecto académico**. El pago es **simulado**: no se cobra dinero ni se envían órdenes reales a Master Martini Chile. Las imágenes de productos son referenciales y sus fuentes están en el documento de recursos. Las recetas externas pertenecen a TheMealDB, se muestran con su crédito y se traducen automáticamente.
 
 ---
 

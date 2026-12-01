@@ -5,6 +5,8 @@ import cl.duoc.mastermartini.data.local.AppDatabase
 import cl.duoc.mastermartini.data.local.RegionCatalog
 import cl.duoc.mastermartini.data.local.SettingsDataStore
 import cl.duoc.mastermartini.data.remote.ApiClient
+import cl.duoc.mastermartini.data.remote.MealDbClient
+import cl.duoc.mastermartini.data.remote.MlKitRecipeTranslator
 import cl.duoc.mastermartini.data.remote.TokenStore
 import cl.duoc.mastermartini.data.repository.AddressRepository
 import cl.duoc.mastermartini.data.repository.ClassRepository
@@ -15,6 +17,7 @@ import cl.duoc.mastermartini.data.repository.ProductRepository
 import cl.duoc.mastermartini.data.repository.QuoteRepository
 import cl.duoc.mastermartini.data.repository.ReservationRepository
 import cl.duoc.mastermartini.data.repository.ReviewRepository
+import cl.duoc.mastermartini.data.repository.WorldRecipeRepository
 import cl.duoc.mastermartini.data.repository.UserRepository
 import cl.duoc.mastermartini.device.ContactHelper
 import cl.duoc.mastermartini.device.NotificationHelper
@@ -54,6 +57,8 @@ class AppContainer(context: Context) {
     val addresses = AddressRepository(api)
     val favorites = FavoriteRepository(api)
     val reviews = ReviewRepository(api)
+    /** API externa pública (TheMealDB) con traducción al español en el dispositivo (ML Kit). */
+    val worldRecipes = WorldRecipeRepository(MealDbClient(), MlKitRecipeTranslator())
 
     val notifications = NotificationHelper(context)
     val contact = ContactHelper
