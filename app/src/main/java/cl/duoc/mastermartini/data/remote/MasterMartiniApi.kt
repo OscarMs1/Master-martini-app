@@ -96,4 +96,8 @@ interface MasterMartiniApi {
     // Contacto
     @POST("api/v1/contactos")
     suspend fun contacto(@Body body: ContactoBody)
+
+    // Asistente virtual "Martini" (el mismo chatbot de la web). Público: no exige sesión.
+    @POST("api/v1/asistente")
+    suspend fun asistente(@Body body: AsistenteBody): AsistenteDto
 }
