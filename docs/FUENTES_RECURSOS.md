@@ -49,3 +49,11 @@ La portada del video usa ahora un fotograma del MP4 que aportó el equipo. Las *
 ## Video de portada
 
 El archivo `templado_chocolate.mp4` fue aportado por el equipo para la demostración académica y se reproduce desde `res/raw` mediante Media3 ExoPlayer. La imagen de portada `video_templado_portada.webp` procede de un fotograma del mismo video. La autorización del titular de derechos debe comprobarse antes de distribuirlo públicamente.
+
+## API externa: TheMealDB
+
+La sección *Aprende → Recetas con nuestros productos* consume la API pública gratuita de [TheMealDB](https://www.themealdb.com/api.php) (`filter.php?c=Dessert`, `filter.php?i=<ingrediente>` y `lookup.php?i=…`). Las recetas, fotografías y videos enlazados pertenecen a TheMealDB y a sus autores; la app muestra el crédito «Recetas de TheMealDB.com» en la lista y en cada receta. Los textos se traducen del inglés al español en el teléfono con [ML Kit Translation](https://developers.google.com/ml-kit/language/translation) de Google; si el traductor no está disponible se muestra el original.
+
+## Editor de reseñas
+
+El editor de texto enriquecido de las reseñas es [TipTap](https://tiptap.dev) (licencia MIT), el mismo de la página web. Se empaqueta en `app/src/main/assets/tiptap/editor.js` con `node tiptap-editor/build.mjs`.

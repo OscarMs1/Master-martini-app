@@ -8,3 +8,8 @@ local.properties
 *.iml
 captures/
 .DS_Store
+
+# Llave de firma del APK (nunca se sube al repositorio)
+keystore.properties
+*.jks
+*.keystore

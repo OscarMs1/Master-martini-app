@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LearnScreen(
     onOpenContent: (String) -> Unit,
+    onOpenWorldDesserts: () -> Unit = {},
     vm: LearnViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -115,6 +116,7 @@ fun LearnScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            item(key = "world-desserts") { WorldDessertsBanner(onOpenWorldDesserts) }
             if (s.items.isEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

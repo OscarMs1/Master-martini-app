@@ -17,6 +17,8 @@ import cl.duoc.mastermartini.ui.screens.catalog.QuoteFormViewModel
 import cl.duoc.mastermartini.ui.screens.home.HomeViewModel
 import cl.duoc.mastermartini.ui.screens.learn.LearnDetailViewModel
 import cl.duoc.mastermartini.ui.screens.learn.LearnViewModel
+import cl.duoc.mastermartini.ui.screens.learn.WorldDessertDetailViewModel
+import cl.duoc.mastermartini.ui.screens.learn.WorldDessertsViewModel
 import cl.duoc.mastermartini.ui.screens.services.BookingViewModel
 import cl.duoc.mastermartini.ui.screens.services.ServicesViewModel
 
@@ -47,6 +49,8 @@ object AppViewModelProvider {
         }
         initializer { EditProfileViewModel(container().users) }
         initializer { ProductReviewsViewModel(createSavedStateHandle(), container().products, container().users, container().reviews) }
+        initializer { WorldDessertsViewModel(container().worldRecipes, container().products) }
+        initializer { WorldDessertDetailViewModel(createSavedStateHandle(), container().worldRecipes, container().products) }
         initializer { AddressesViewModel(container().users, container().addresses, container().regions) }
     }
 }
