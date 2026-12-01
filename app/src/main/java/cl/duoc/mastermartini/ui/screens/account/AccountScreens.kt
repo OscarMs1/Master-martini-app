@@ -40,7 +40,14 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import cl.duoc.mastermartini.data.model.ReservationKind
+import cl.duoc.mastermartini.domain.AdvisoryStatus
+import cl.duoc.mastermartini.domain.OrderStatus
+import cl.duoc.mastermartini.ui.components.StatusBadge
+import cl.duoc.mastermartini.ui.components.advisoryTone
+import cl.duoc.mastermartini.ui.components.orderTone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -186,7 +193,7 @@ fun AccountScreen(
             MMCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Herramientas de administración", style = MaterialTheme.typography.titleMedium)
-                    Text("Gestiona productos, precios, stock e imágenes del catálogo (los cambios se ven también en la web).",
+                    Text("Gestiona productos, pedidos, contenido de Aprende y asesorías (los cambios se ven también en la web).",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PrimaryButton("Abrir panel de administración", onAdminCatalog)
@@ -206,12 +213,13 @@ fun AccountScreen(
                                     "${q.code} · ${formatClp(q.total)}",
                                     style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
                                 )
-                                val approved = q.status == "APROBADO"
-                                Text(
-                                    if (approved) "Pago aprobado" else "Pago rechazado",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (approved) LocalExtraColors.current.success else MaterialTheme.colorScheme.error,
-                                )
+                                // Seguimiento del pedido; sin estado y con pago rechazado → "Pago rechazado".
+                                val tracking = OrderStatus.from(q.orderStatus)
+                                val label = OrderStatus.labelFor(q.orderStatus, q.status)
+                                StatusBadge(label, orderTone(tracking, q.status), description = "Estado del pedido: $label")
+                            }
+                            orderStatusHint(q.orderStatus, q.status)?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(q.itemsSummary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Text(
@@ -287,12 +295,26 @@ fun AccountScreen(
                 s.reservations.forEachIndexed { i, r ->
                     if (i > 0) MMDivider()
                     Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(r.title, style = MaterialTheme.typography.titleSmall)
-                            Text("${r.dateLabel} · ${r.modality}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                (if (r.kind == ReservationKind.ADVISORY) "Asesoría · " else "Clase · ") + r.title,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                listOf(r.dateLabel, r.modality).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (r.kind == ReservationKind.ADVISORY) {
+                                val status = AdvisoryStatus.from(r.status)
+                                StatusBadge(status?.label ?: r.status.orEmpty(), advisoryTone(status),
+                                    description = "Estado de la solicitud: ${status?.label ?: r.status.orEmpty()}")
+                            }
+                            r.note?.let {
+                                Text("Nota del equipo: $it", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         if (r.canCancel) {
-                            TextButton(onClick = { vm.cancelReservation(r.id) }) { Text("Cancelar", color = MaterialTheme.colorScheme.error) }
+                            TextButton(onClick = { vm.askCancel(r) }) { Text("Cancelar", color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -338,6 +360,16 @@ fun AccountScreen(
             }
         }
 
+        s.cancelling?.let { r ->
+            AlertDialog(
+                onDismissRequest = vm::dismissCancel,
+                title = { Text("¿Cancelar la solicitud?") },
+                text = { Text("${r.title}\n${r.dateLabel}\nEl equipo de Master Martini verá la cancelación.") },
+                confirmButton = { TextButton(onClick = vm::confirmCancel) { Text("Sí, cancelar", color = MaterialTheme.colorScheme.error) } },
+                dismissButton = { TextButton(onClick = vm::dismissCancel) { Text("Volver") } },
+            )
+        }
+
         TextButton(
             onClick = { vm.logout(); onLoggedOut() },
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -348,6 +380,17 @@ fun AccountScreen(
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/** Explicación breve del estado del pedido para el cliente. */
+private fun orderStatusHint(orderStatus: String?, payment: String): String? = when (OrderStatus.from(orderStatus)) {
+    OrderStatus.RECIBIDO -> "Recibimos tu pedido y pronto comenzaremos a prepararlo."
+    OrderStatus.EN_PREPARACION -> "Estamos preparando tu pedido."
+    OrderStatus.EN_CAMINO -> "Tu pedido va en camino."
+    OrderStatus.LISTO_PARA_RETIRO -> "Tu pedido está listo para retirar en tienda."
+    OrderStatus.ENTREGADO -> null
+    OrderStatus.CANCELADO -> "El pedido fue cancelado."
+    null -> if (payment == "RECHAZADO") "El pago no se aprobó: el pedido no se procesó." else null
 }
 
 @Composable

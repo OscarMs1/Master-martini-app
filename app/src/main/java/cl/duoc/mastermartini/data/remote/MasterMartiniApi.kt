@@ -5,10 +5,12 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * Rutas del backend que usa la app. Es la misma API que usa la página web (documentada en
@@ -92,6 +94,68 @@ interface MasterMartiniApi {
 
     @DELETE("api/v1/resenas/{id}")
     suspend fun borrarResena(@Path("id") id: Long)
+
+    // Pedidos: administración (seguimiento del pedido)
+    @GET("api/v1/admin/pedidos")
+    suspend fun adminPedidos(): List<PedidoDto>
+
+    @PATCH("api/v1/admin/pedidos/{id}/estado")
+    suspend fun cambiarEstadoPedido(@Path("id") id: Long, @Body body: EstadoPedidoBody): PedidoDto
+
+    // Contenido de "Aprende" (fichas técnicas, recetas y cursos). Público: solo publicados.
+    @GET("api/v1/contenidos")
+    suspend fun contenidos(@Query("tipo") tipo: String? = null): List<ContenidoDto>
+
+    @GET("api/v1/contenidos/{idOSlug}")
+    suspend fun contenido(@Path("idOSlug") idOSlug: String): ContenidoDto
+
+    @GET("api/v1/admin/contenidos")
+    suspend fun adminContenidos(): List<ContenidoDto>
+
+    @POST("api/v1/admin/contenidos")
+    suspend fun crearContenido(@Body body: ContenidoBody): ContenidoDto
+
+    @PUT("api/v1/admin/contenidos/{id}")
+    suspend fun editarContenido(@Path("id") id: Long, @Body body: ContenidoBody): ContenidoDto
+
+    @DELETE("api/v1/admin/contenidos/{id}")
+    suspend fun eliminarContenido(@Path("id") id: Long)
+
+    /** Video local (mp4/webm, máximo 60 MB) cuando el backend no usa S3. */
+    @Multipart
+    @POST("api/v1/admin/videos/archivo")
+    suspend fun subirVideo(@Part archivo: MultipartBody.Part): ImagenSubidaDto
+
+    // Asesorías
+    @GET("api/v1/asesorias")
+    suspend fun asesorias(): List<AsesoriaDto>
+
+    @POST("api/v1/asesorias/{id}/solicitudes")
+    suspend fun solicitarAsesoria(@Path("id") asesoriaId: Long, @Body body: SolicitudBody): SolicitudDto
+
+    @GET("api/v1/asesorias/mis-solicitudes")
+    suspend fun misSolicitudes(): List<SolicitudDto>
+
+    @POST("api/v1/asesorias/solicitudes/{id}/cancelar")
+    suspend fun cancelarSolicitud(@Path("id") id: Long): SolicitudDto
+
+    @GET("api/v1/admin/asesorias")
+    suspend fun adminAsesorias(): List<AsesoriaDto>
+
+    @POST("api/v1/admin/asesorias")
+    suspend fun crearAsesoria(@Body body: AsesoriaBody): AsesoriaDto
+
+    @PUT("api/v1/admin/asesorias/{id}")
+    suspend fun editarAsesoria(@Path("id") id: Long, @Body body: AsesoriaBody): AsesoriaDto
+
+    @DELETE("api/v1/admin/asesorias/{id}")
+    suspend fun eliminarAsesoria(@Path("id") id: Long)
+
+    @GET("api/v1/admin/asesorias/solicitudes")
+    suspend fun adminSolicitudes(@Query("estado") estado: String? = null): List<SolicitudDto>
+
+    @PATCH("api/v1/admin/asesorias/solicitudes/{id}")
+    suspend fun cambiarEstadoSolicitud(@Path("id") id: Long, @Body body: EstadoSolicitudBody): SolicitudDto
 
     // Contacto
     @POST("api/v1/contactos")

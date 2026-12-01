@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cl.duoc.mastermartini.data.model.LearnItem
 import cl.duoc.mastermartini.ui.components.FoodPhoto
+import cl.duoc.mastermartini.ui.components.LearnPhoto
 import cl.duoc.mastermartini.ui.components.MMCard
 
 /** Dos recetas iguales en altura, con imágenes y titulares alineados. */
@@ -25,7 +26,7 @@ internal fun RecipePreviewCard(
     onClick: () -> Unit,
 ) {
     MMCard(modifier = modifier, onClick = onClick) {
-        FoodPhoto(recipe.id, Modifier.fillMaxWidth().height(104.dp))
+        LearnPhoto(recipe, Modifier.fillMaxWidth().height(104.dp))
         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(recipe.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Text(

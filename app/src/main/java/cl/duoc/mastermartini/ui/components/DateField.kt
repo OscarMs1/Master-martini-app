@@ -43,6 +43,7 @@ fun DateField(
     onDateSelected: (Long?) -> Unit,
     isSelectable: (Long) -> Boolean,
     modifier: Modifier = Modifier,
+    helper: String = "Lunes a sábado, desde mañana",
 ) {
     var open by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
@@ -69,7 +70,7 @@ fun DateField(
                 unfocusedBorderColor = Color.Transparent,
             ),
         )
-        FieldMessage(error = error, helper = "Lunes a sábado, desde mañana")
+        FieldMessage(error = error, helper = helper)
     }
 
     if (open) {

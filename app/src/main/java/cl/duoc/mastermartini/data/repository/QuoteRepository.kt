@@ -97,6 +97,7 @@ class QuoteRepository(
                     createdAt = it.createdAt,
                     status = it.status,
                     total = it.total,
+                    orderStatus = it.orderStatus,
                 )
             }
         }
@@ -199,6 +200,7 @@ class QuoteRepository(
             notes = notes,
             status = estado,
             total = total,
+            orderStatus = estadoPedido,
             createdAt = runCatching { Instant.parse(fecha).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
         )
     }

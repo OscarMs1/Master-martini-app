@@ -41,7 +41,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
-import cl.duoc.mastermartini.ui.components.FoodPhoto
+import cl.duoc.mastermartini.ui.components.LearnPhoto
+import cl.duoc.mastermartini.ui.components.VideoCard
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import android.net.Uri
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +74,7 @@ import cl.duoc.mastermartini.ui.components.Pill
 import cl.duoc.mastermartini.ui.components.ScreenTitle
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LearnScreen(
     onOpenContent: (String) -> Unit,
@@ -111,13 +116,24 @@ fun LearnScreen(
                 Text(if (s.favoritesOnly) "Mostrar todos" else "Mis favoritos")
             }
         }
+        // Deslizar hacia abajo vuelve a pedir el contenido al backend.
+        PullToRefreshBox(isRefreshing = s.loading, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "world-desserts") { WorldDessertsBanner(onOpenWorldDesserts) }
-            if (s.items.isEmpty()) {
+            s.error?.let { message ->
+                item(key = "error") { ContentErrorCard(message, s.loading, vm::refresh) }
+            }
+            if (s.empty && s.error == null) {
+                item(key = "loading") {
+                    Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
+                        CircularProgressIndicator(Modifier.size(28.dp))
+                    }
+                }
+            } else if (s.items.isEmpty() && !s.empty) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         EmptyState(if (s.favoritesOnly) "Aún no tienes favoritos en esta sección." else "No hay coincidencias para estos filtros.")
@@ -140,6 +156,20 @@ fun LearnScreen(
                     LearnRow(item, Modifier.animateItem()) { onOpenContent(item.id) }
                 }
             }
+        }
+        }
+    }
+}
+
+/** Error de descarga con botón para reintentar (sin conexión no se muestran datos inventados). */
+@Composable
+internal fun ContentErrorCard(message: String, loading: Boolean, onRetry: () -> Unit) {
+    MMCard(container = MaterialTheme.colorScheme.errorContainer) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("No pudimos actualizar el contenido", style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            TextButton(onClick = onRetry, enabled = !loading) { Text(if (loading) "Cargando…" else "Reintentar") }
         }
     }
 }
@@ -199,7 +229,7 @@ private fun CategoryChip(text: String, selected: Boolean, onClick: () -> Unit) {
 private fun LearnRow(item: LearnItem, modifier: Modifier, onClick: () -> Unit) {
     MMCard(modifier, onClick = onClick) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FoodPhoto(item.id, Modifier.size(width = 112.dp, height = 100.dp).clip(MaterialTheme.shapes.small))
+            LearnPhoto(item, Modifier.size(width = 112.dp, height = 100.dp).clip(MaterialTheme.shapes.small))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.kind.label.dropLast(1).uppercase(), style = MaterialTheme.typography.labelSmall,
@@ -208,7 +238,8 @@ private fun LearnRow(item: LearnItem, modifier: Modifier, onClick: () -> Unit) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "${item.category} · ${item.duration}",
+                    listOf(item.category, item.duration).filter { it.isNotBlank() }.joinToString(" · ") +
+                        if (item.videoUrl != null) " · con video" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -226,7 +257,8 @@ fun LearnDetailScreen(
     vm: LearnDetailViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val learning by vm.learning.collectAsStateWithLifecycle()
-    val item = vm.state.item
+    val detail by vm.state.collectAsStateWithLifecycle()
+    val item = detail.item
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -252,7 +284,13 @@ fun LearnDetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         if (item == null) {
-            EmptyState("Contenido no encontrado", Modifier.padding(padding))
+            Column(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when {
+                    detail.loading -> CircularProgressIndicator(Modifier.size(28.dp))
+                    detail.error != null -> ContentErrorCard(detail.error!!, false, vm::load)
+                    else -> EmptyState("Contenido no encontrado")
+                }
+            }
             return@Scaffold
         }
         Column(
@@ -262,7 +300,19 @@ fun LearnDetailScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            FoodPhoto(item.id, Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large))
+            val video = item.videoUrl
+            if (video != null) {
+                // Video del contenido (ruta del backend o https; el backend puede redirigir a S3).
+                // Para el templado, el video incluido en la app sirve de respaldo sin conexión.
+                val sources = remember(video, item.id) {
+                    listOf(Uri.parse(video)) + if (item.id == "v-templado")
+                        listOf(Uri.parse("android.resource://${context.packageName}/${cl.duoc.mastermartini.R.raw.templado_chocolate}"))
+                    else emptyList()
+                }
+                VideoCard(item.title, "VIDEO DEL CONTENIDO", sources, height = 220.dp) { m -> LearnPhoto(item, m) }
+            } else {
+                LearnPhoto(item, Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large))
+            }
             TextButton(onClick = vm::favorite) { Text(if (item.id in learning.favorites) "Guardado · Quitar favorito" else "Guardar favorito") }
             if (item.kind == LearnKind.COURSE) {
                 val progress = learning.progress(item.id, item.steps.size)
@@ -271,7 +321,7 @@ fun LearnDetailScreen(
             }
             Text(item.title, style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${item.author} · ${item.category} · ${item.duration} · ${item.difficulty.label}",
+                listOf(item.author, item.category, item.duration, item.difficulty.label).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -295,12 +345,12 @@ fun LearnDetailScreen(
                     Text(step, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 2.dp))
                 }
             }
-            if (vm.state.products.isNotEmpty()) {
+            if (detail.products.isNotEmpty()) {
                 MMCard(container = MaterialTheme.colorScheme.primaryContainer) {
                     Column(Modifier.padding(16.dp)) {
                         Pill("Insumos de este contenido", Color.Transparent, MaterialTheme.colorScheme.primary)
                         Text(
-                            vm.state.products.joinToString(" · ") { it.name },
+                            detail.products.joinToString(" · ") { it.name },
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(vertical = 6.dp),
                         )

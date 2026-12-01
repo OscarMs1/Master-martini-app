@@ -68,9 +68,16 @@ class ApiClient(
         .authenticator(renovar)
         .build()
 
-    val api: MasterMartiniApi = Retrofit.Builder()
+    val api: MasterMartiniApi = crearApi(http)
+
+    /** Mismo cliente con más tiempo de espera, para subir videos (hasta 60 MB) desde redes lentas. */
+    private val apiSubidas: MasterMartiniApi = crearApi(
+        http.newBuilder().writeTimeout(5, TimeUnit.MINUTES).readTimeout(2, TimeUnit.MINUTES).build()
+    )
+
+    private fun crearApi(cliente: OkHttpClient): MasterMartiniApi = Retrofit.Builder()
         .baseUrl(baseUrl)
-        .client(http)
+        .client(cliente)
         .addConverterFactory(GsonConverterFactory.create(gson))
         .build()
         .create(MasterMartiniApi::class.java)
@@ -101,8 +108,13 @@ class ApiClient(
     }
 
     /** Ejecuta una llamada y convierte los errores HTTP y de red en [ApiException]. */
-    suspend fun <T> llamar(bloque: suspend MasterMartiniApi.() -> T): T = try {
-        api.bloque()
+    suspend fun <T> llamar(bloque: suspend MasterMartiniApi.() -> T): T = ejecutar(api, bloque)
+
+    /** Como [llamar], pero con tiempos de espera largos (subida de videos). */
+    suspend fun <T> llamarSubida(bloque: suspend MasterMartiniApi.() -> T): T = ejecutar(apiSubidas, bloque)
+
+    private suspend fun <T> ejecutar(destino: MasterMartiniApi, bloque: suspend MasterMartiniApi.() -> T): T = try {
+        destino.bloque()
     } catch (e: HttpException) {
         val error = runCatching {
             gson.fromJson(e.response()?.errorBody()?.charStream(), ErrorDto::class.java)
@@ -125,6 +137,9 @@ class ApiClient(
         else -> baseUrl + ruta.trimStart('/')
     }
 
+    /** Los videos usan la misma regla que las imágenes (ruta relativa del backend o URL https). */
+    fun urlVideo(ruta: String?): String? = urlImagen(ruta)
+
     private companion object {
         val LOCAL = Regex("""^https?://(localhost|127\.0\.0\.1)(:\d+)?/""")
     }
@@ -138,6 +153,8 @@ class ApiClient(
         401 -> "Tu sesión terminó. Inicia sesión nuevamente."
         403 -> "No tienes permiso para esta acción."
         404 -> "No se encontró lo que buscabas."
+        409 -> "La acción no es posible en el estado actual. Actualiza e inténtalo de nuevo."
+        413 -> "El archivo es demasiado grande."
         429 -> "Demasiados intentos. Espera unos minutos."
         in 500..599 -> "El servidor no está disponible en este momento. Inténtalo nuevamente."
         else -> "No se pudo completar la solicitud."

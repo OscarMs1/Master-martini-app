@@ -77,4 +77,37 @@ class ValidatorsTest {
         assertFalse(Validators.run("abc").isValid)
         assertFalse(Validators.run("").isValid)
     }
+
+    @Test fun `fecha de asesoria solo de lunes a viernes y hasta 90 dias`() {
+        val today = LocalDate.of(2026, 12, 1) // martes
+        fun millis(d: LocalDate) = d.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        assertFalse(Validators.advisoryDate(null, today).isValid)
+        assertFalse(Validators.advisoryDate(millis(today), today).isValid)
+        assertTrue(Validators.advisoryDate(millis(LocalDate.of(2026, 12, 2)), today).isValid) // miércoles
+        assertEquals("Las asesorías son de lunes a viernes",
+            Validators.advisoryDate(millis(LocalDate.of(2026, 12, 5)), today).error) // sábado
+        assertFalse(Validators.advisoryDate(millis(LocalDate.of(2026, 12, 6)), today).isValid) // domingo
+        assertTrue(Validators.advisoryDate(millis(LocalDate.of(2027, 3, 1)), today).isValid) // lunes, día 90
+        assertEquals("Máximo 90 días de anticipación",
+            Validators.advisoryDate(millis(LocalDate.of(2027, 3, 2)), today).error)
+    }
+
+    @Test fun `reglas del formulario de contenido`() {
+        assertTrue(Validators.slug("").isValid)
+        assertTrue(Validators.slug("r-kuchen-2").isValid)
+        assertFalse(Validators.slug("R Kuchen").isValid)
+        assertFalse(Validators.slug("-kuchen").isValid)
+        assertTrue(Validators.mediaUrl("").isValid)
+        assertTrue(Validators.mediaUrl("/api/v1/videos/a.mp4").isValid)
+        assertTrue(Validators.mediaUrl("https://cdn.cl/a.mp4").isValid)
+        assertFalse(Validators.mediaUrl("http://cdn.cl/a.mp4").isValid)
+        assertFalse(Validators.mediaUrl("https://" + "a".repeat(500)).isValid)
+        assertFalse(Validators.items(listOf("", " "), 1, 20, 600, "pasos").isValid)
+        assertTrue(Validators.items(listOf("Mezclar", ""), 1, 20, 600, "pasos").isValid)
+        assertFalse(Validators.items(List(21) { "p" }, 1, 20, 600, "pasos").isValid)
+        assertFalse(Validators.items(listOf("x".repeat(201)), 0, 40, 200, "ingredientes").isValid)
+        assertEquals("Mínimo 3 caracteres", Validators.length("ab", 3, 120, "Ingresa el título").error)
+        assertTrue(Validators.intRange("30", 15, 240, "x").isValid)
+        assertFalse(Validators.intRange("5", 15, 240, "x").isValid)
+    }
 }

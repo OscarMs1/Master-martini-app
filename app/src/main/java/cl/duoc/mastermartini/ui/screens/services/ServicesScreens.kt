@@ -27,10 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,7 +43,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import cl.duoc.mastermartini.domain.AdvisoryModality
+import cl.duoc.mastermartini.domain.AdvisorySlot
+import cl.duoc.mastermartini.ui.components.EmptyState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,6 +80,7 @@ import cl.duoc.mastermartini.ui.components.SegmentedChoice
 import cl.duoc.mastermartini.ui.components.shake
 import cl.duoc.mastermartini.ui.theme.LocalExtraColors
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServicesScreen(
     onBookAdvisory: (String) -> Unit,
@@ -103,10 +109,25 @@ fun ServicesScreen(
                 ) { Text(t?.label ?: "Todos", maxLines = 1, style = MaterialTheme.typography.labelMedium) }
             }
         }
+        PullToRefreshBox(isRefreshing = s.loading, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
+            s.error?.let { message ->
+                item(key = "error") {
+                    MMCard(container = MaterialTheme.colorScheme.errorContainer) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                            TextButton(onClick = vm::refresh, enabled = !s.loading) { Text("Reintentar") }
+                        }
+                    }
+                }
+            }
+            if (s.services.isEmpty() && !s.loading && s.error == null) {
+                item(key = "empty") { EmptyState("No hay servicios disponibles por ahora.") }
+            }
             items(s.services, key = { it.id }) { item ->
                 ServiceCard(
                     item = item,
@@ -117,6 +138,7 @@ fun ServicesScreen(
                     onCourse = { item.learnId?.let(onOpenCourse) },
                 )
             }
+        }
         }
     }
 
@@ -161,10 +183,13 @@ private fun ServiceCard(
             }
             Text(item.title, style = MaterialTheme.typography.titleMedium)
             Text(
-                listOfNotNull(item.dateLabel, item.detail).joinToString(" · "),
+                listOfNotNull(item.dateLabel, item.detail).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (item.type == ServiceType.ADVISORY && !item.description.isNullOrBlank()) {
+                Text(item.description, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+            }
             when (item.type) {
                 ServiceType.EVENT ->
                     if (reserved) {
@@ -184,10 +209,18 @@ private fun ServiceCard(
                             Text(if (item.availableSeats > 0) "Inscribirme" else "Sin cupos")
                         }
                     }
-                ServiceType.ADVISORY -> OutlinedButton(
-                    onClick = onBook, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-                ) { Text("Reservar hora") }
+                ServiceType.ADVISORY -> {
+                    if (reserved) {
+                        Text(
+                            "Tienes una solicitud vigente: revisa su estado en Mi cuenta → Mis reservas.",
+                            style = MaterialTheme.typography.bodySmall, color = extra.success,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onBook, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                    ) { Text(if (reserved) "Solicitar otra asesoría" else "Solicitar asesoría") }
+                }
                 ServiceType.COURSE -> {
                     val target = item.progress ?: 0f
                     // La barra se "llena" con animación al aparecer la tarjeta.
@@ -213,7 +246,7 @@ private fun ServiceCard(
     }
 }
 
-/** Formulario de reserva de asesoría técnica. */
+/** Formulario de solicitud de asesoría técnica (se envía al backend y aparece en Mis reservas). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingScreen(
@@ -226,14 +259,24 @@ fun BookingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Reservar asesoría") },
+                title = { Text("Solicitar asesoría") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(remember { SnackbarHostState() }) },
     ) { padding ->
+        val advisory = s.advisory
+        if (advisory == null) {
+            Column(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (s.loadingAdvisory) CircularProgressIndicator()
+                else {
+                    Text(s.loadError ?: "Esta asesoría ya no está disponible.", style = MaterialTheme.typography.bodyLarge)
+                    OutlinedButton(onClick = vm::loadAdvisory) { Text("Reintentar") }
+                }
+            }
+            return@Scaffold
+        }
         Column(
             Modifier
                 .padding(padding)
@@ -242,46 +285,48 @@ fun BookingScreen(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            Text(advisory.title, style = MaterialTheme.typography.titleLarge)
+            if (advisory.description.isNotBlank()) {
+                Text(advisory.description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(
-                s.service?.detail ?: "",
-                style = MaterialTheme.typography.bodyLarge,
+                "${advisory.durationMinutes} min · ${AdvisoryModality.from(advisory.modality).label}",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             DateField(
-                label = "Fecha",
+                label = "Fecha preferida (lunes a viernes)",
                 valueLabel = s.dateLabel,
                 selectedMillis = s.dateMillis,
                 error = s.dateError,
                 onDateSelected = vm::onDate,
-                isSelectable = { Validators.futureWorkingDate(it).isValid },
-            )
-            ChipGroup(
-                label = "Horario",
-                options = TIME_SLOTS,
-                isSelected = { it == s.time },
-                onToggle = vm::onTime,
-                optionLabel = { "$it h" },
-                error = s.timeError,
+                isSelectable = { Validators.advisoryDate(it).isValid },
+                helper = "Lunes a viernes, desde mañana y hasta 90 días",
             )
             SegmentedChoice(
-                label = "Modalidad",
-                options = Modality.entries,
-                selected = s.modality,
-                onSelect = vm::onModality,
-                optionLabel = { it.label },
-                error = s.modalityError,
+                label = "Horario",
+                options = AdvisorySlot.entries,
+                selected = s.slot,
+                onSelect = vm::onSlot,
+                optionLabel = { it.label.substringBefore(" (") },
+                error = s.slotError,
             )
-            // La dirección solo se pide si la asesoría es en el local (aparece animada).
-            AnimatedVisibility(
-                visible = s.modality == Modality.ON_SITE,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                MMTextField(
-                    "Dirección del local", s.address, vm::onAddress, Icons.Outlined.Home,
-                    placeholder = "Ej: Av. Matta 1234", onFocusLost = vm::onAddressBlur,
+            if (s.modalities.size > 1) {
+                SegmentedChoice(
+                    label = "Modalidad",
+                    options = s.modalities,
+                    selected = s.modality,
+                    onSelect = vm::onModality,
+                    optionLabel = { if (it == AdvisoryModality.PRESENCIAL) "Presencial" else it.label },
+                    error = s.modalityError,
                 )
+            } else s.modality?.let {
+                Text("Modalidad: ${it.label}", style = MaterialTheme.typography.bodyMedium)
             }
+            MMTextField(
+                "Teléfono de contacto", s.phone, vm::onPhone, Icons.Outlined.Phone,
+                keyboardType = KeyboardType.Phone, placeholder = "+56 9 1234 5678", onFocusLost = vm::onPhoneBlur,
+            )
             ChipGroup(
                 label = "Tema",
                 options = ADVISORY_TOPICS,
@@ -291,12 +336,15 @@ fun BookingScreen(
                 error = s.topicError,
             )
             MMTextField(
-                "¿Qué necesitas resolver?", s.description, vm::onDescription, Icons.Outlined.Description,
+                "Mensaje (opcional)", s.description, vm::onDescription, Icons.Outlined.Description,
                 singleLine = false, minLines = 3, imeAction = ImeAction.Default,
-                helper = "${s.description.value.length}/250", onFocusLost = vm::onDescriptionBlur,
+                helper = (if (s.modality == AdvisoryModality.PRESENCIAL) "Indica la dirección de tu local. " else "") +
+                    "${s.description.value.length}/900",
+                onFocusLost = vm::onDescriptionBlur,
             )
+            s.submitError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             PrimaryButton(
-                "Confirmar reserva",
+                "Enviar solicitud",
                 onClick = { askNotifications { vm.submit() } },
                 loading = s.loading,
                 icon = Icons.Outlined.EventAvailable,
@@ -310,10 +358,11 @@ fun BookingScreen(
         AlertDialog(
             onDismissRequest = onBack,
             icon = { Icon(Icons.Filled.CheckCircle, null, tint = LocalExtraColors.current.success) },
-            title = { Text("Solicitud local guardada") },
+            title = { Text("Solicitud enviada") },
             text = {
                 Text(
-                    "${s.dateLabel} · ${s.time} h · ${s.modality?.label}.\nLa verás en Mi cuenta → Mis reservas." +
+                    "${s.dateLabel} · ${s.slot?.label?.substringBefore(" (")} · ${s.modality?.label}.\n" +
+                        "Quedó pendiente de confirmación. Revisa su estado en Mi cuenta → Mis reservas." +
                         if (s.notified) "" else "\n(Activa las notificaciones para recibir recordatorios.)"
                 )
             },

@@ -60,9 +60,14 @@ data class QuoteEntity(
     val status: String,
     val total: Long,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Seguimiento del pedido (RECIBIDO, EN_PREPARACION…). null si el pago fue rechazado. Desde la versión 3. */
+    val orderStatus: String? = null,
 )
 
-/** Inscripciones a eventos/cursos y reservas de asesorías. */
+/**
+ * Copias locales de asesorías de versiones anteriores. Ya no se usa: las solicitudes de asesoría
+ * viven en el backend. Se conserva la tabla para no tener que borrar ni migrar la base de datos.
+ */
 @Entity(tableName = "reservations")
 data class ReservationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

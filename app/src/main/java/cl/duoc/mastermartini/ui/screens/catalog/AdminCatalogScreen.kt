@@ -69,7 +69,7 @@ import cl.duoc.mastermartini.device.CatalogPhotoStore
 import cl.duoc.mastermartini.ui.components.ProductPhoto
 import kotlinx.coroutines.launch
 
-/** Panel de administración: crea, edita y elimina productos del catálogo real (backend). */
+/** Sección Productos del panel de administración: crea, edita y elimina productos del catálogo real (backend). */
 @Composable
 fun AdminCatalogScreen(repository: ProductRepository, isAdmin: Boolean, onBack: () -> Unit) {
     val products by repository.products.collectAsStateWithLifecycle()
@@ -79,6 +79,8 @@ fun AdminCatalogScreen(repository: ProductRepository, isAdmin: Boolean, onBack: 
     var createNew by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Product?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    val shown = products.filter { query.isBlank() || it.name.contains(query.trim(), true) || it.category.contains(query.trim(), true) }
 
     // Esta comprobación protege la navegación directa; el backend vuelve a comprobar el rol en cada cambio.
     if (!isAdmin) {
@@ -95,9 +97,9 @@ fun AdminCatalogScreen(repository: ProductRepository, isAdmin: Boolean, onBack: 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Volver a Mi cuenta")
+                Icon(Icons.Outlined.ArrowBack, contentDescription = "Volver al panel")
             }
-            Text("Panel de administración", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Productos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             if (status.loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             else IconButton(onClick = { scope.launch { repository.refresh() } }) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Actualizar catálogo")
@@ -122,7 +124,10 @@ fun AdminCatalogScreen(repository: ProductRepository, isAdmin: Boolean, onBack: 
                     }
                 }
             }
-            items(products, key = { it.id }) { product ->
+            item {
+                cl.duoc.mastermartini.ui.screens.learn.SearchField(query, { query = it }, "Buscar producto o categoría")
+            }
+            items(shown, key = { it.id }) { product ->
                 Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,11 +145,11 @@ fun AdminCatalogScreen(repository: ProductRepository, isAdmin: Boolean, onBack: 
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { editing = product }) {
-                                    Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Edit, "Editar ${product.name}", Modifier.size(16.dp))
                                     Text(" Editar")
                                 }
                                 TextButton(onClick = { toDelete = product }) {
-                                    Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.DeleteOutline, "Eliminar ${product.name}", Modifier.size(16.dp))
                                     Text(" Eliminar")
                                 }
                             }
@@ -207,9 +212,18 @@ private fun EditProductDialog(
     var imageUri by remember(key) { mutableStateOf<Uri?>(null) }
     var saving by remember(key) { mutableStateOf(false) }
     var error by remember(key) { mutableStateOf<String?>(null) }
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { imageUri = it }
-    val preview = remember(imageUri) {
-        imageUri?.let { uri ->
+    // Foto tomada con la cámara (ya convertida a JPEG); reemplaza a la de la galería.
+    var cameraJpeg by remember(key) { mutableStateOf<ByteArray?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) {
+            cameraJpeg = CatalogPhotoStore.fromBitmap(bitmap)
+            imageUri = null
+            if (cameraJpeg == null) error = "No se pudo usar la fotografía"
+        }
+    }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) { imageUri = it; cameraJpeg = null } }
+    val preview = remember(imageUri, cameraJpeg) {
+        cameraJpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: imageUri?.let { uri ->
             runCatching { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
         }
     }
@@ -237,9 +251,12 @@ private fun EditProductDialog(
                         product != null -> ProductPhoto(product, Modifier.size(90.dp).clip(RoundedCornerShape(12.dp)))
                         else -> Icon(Icons.Outlined.Image, null, Modifier.size(64.dp))
                     }
-                    OutlinedButton(onClick = {
-                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text("Elegir imagen") }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = {
+                            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) { Text("Galería") }
+                        OutlinedButton(onClick = { camera.launch(null) }) { Text("Tomar foto") }
+                    }
                 }
                 OutlinedTextField(value = name, onValueChange = { name = it.take(120) }, label = { Text("Nombre") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -271,7 +288,7 @@ private fun EditProductDialog(
                 saving = true
                 error = null
                 scope.launch {
-                    val photo = imageUri?.let { CatalogPhotoStore.toJpeg(context, it) }
+                    val photo = cameraJpeg ?: imageUri?.let { CatalogPhotoStore.toJpeg(context, it) }
                     if (imageUri != null && photo == null) {
                         error = "No se pudo leer la imagen elegida"
                     } else try {
