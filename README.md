@@ -57,13 +57,14 @@ Las versiones que funcionan juntas llevan el mismo tag en ambos repositorios (po
 | Función | ¿Para qué sirve? |
 |---|---|
 | **Inicio** | Video técnico, recetas de temporada, accesos por especialidad y próximas clases. |
-| **Aprende** | Recetas, técnicas y cursos con filtros, favoritos y progreso. Incluye **Recetas con nuestros productos**: ideas de todo el mundo (TheMealDB) que usan los insumos del catálogo, en español. |
+| **Aprende** | Recetas, técnicas y cursos del backend (con foto y video cuando los tienen), filtros, favoritos y progreso. Incluye **Recetas con nuestros productos**: ideas de todo el mundo (TheMealDB) que usan los insumos del catálogo, en español. |
 | **Catálogo** | Productos del backend con precio, stock y descuentos; favoritos (♥), opiniones con estrellas y carrito. |
 | **Carrito y compra** | Sugerencias según lo que llevas («Se usa junto a…»), clases relacionadas, despacho a cualquiera de las 16 regiones y pago simulado. |
 | **Clases** | Clases del taller con cupos; inscripción desde Servicios o directamente desde el carrito. |
+| **Asesorías** | Solicitud de asesoría con un chef (fecha hábil, mañana o tarde, modalidad): queda en el backend y su estado se ve en Mi cuenta. |
 | **Reseñas** | Opiniones con **editor de texto enriquecido TipTap** (negrita, cursiva y listas), una por producto, editables. |
-| **Mi cuenta** | Perfil, pedidos (con «Repetir pedido»), inscripciones, favoritos, hasta 5 direcciones guardadas y preferencias. |
-| **Administración** | Edición del catálogo con fotos, solo para cuentas con rol `ADMINISTRADOR` en el backend. |
+| **Mi cuenta** | Perfil, pedidos con su estado de seguimiento (con «Repetir pedido»), inscripciones y solicitudes de asesoría (cancelables), favoritos, hasta 5 direcciones guardadas y preferencias. |
+| **Administración** | Panel con resumen y secciones Productos, Pedidos (cambio de estado), Aprende (contenidos con imagen y video) y Asesorías (ofertas y solicitudes). Solo para cuentas con rol `ADMINISTRADOR` en el backend. |
 
 ---
 
@@ -80,7 +81,7 @@ El proyecto integra exploración de contenidos gastronómicos, consulta de produ
 
 La pantalla principal presenta un saludo personalizado y una selección de contenido destacado:
 
-- **Video de templado de chocolate:** se reproduce dentro de la aplicación, con opciones para pausar, adelantar y retroceder.
+- **Video de templado de chocolate:** el del contenido `v-templado` del backend (Media3); sin conexión se reproduce la copia incluida en la app.
 - **Recetas de temporada:** dos tarjetas que muestran una preparación, su fotografía y tiempo estimado.
 - **Explora por especialidad:** accesos a categorías como panadería, pastelería, chocolatería y heladería.
 - **Accesos a otras actividades:** enlaces internos para seguir explorando el contenido disponible.
@@ -91,7 +92,7 @@ La pantalla principal presenta un saludo personalizado y una selección de conte
 | **Formularios** | Validación por campo con reglas compartidas en `domain/validation/Validators.kt` (RUN chileno, correo, teléfono, contraseña, cantidades, direcciones y fechas). |
 | **Navegación** | Navigation Compose con barra inferior, rutas con parámetros y transiciones animadas (`ui/navigation`). |
 | **Estado** | Arquitectura **MVVM**: cada pantalla tiene su ViewModel con `StateFlow`. |
-| **Datos locales** | **Room** (carrito, reservas y usuarios), **DataStore** (sesión y preferencias) y almacenamiento seguro de tokens. |
+| **Datos locales** | **Room** (usuario, carrito y copia de los pedidos con su estado), **DataStore** (sesión, preferencias, favoritos y avance de cursos) y almacenamiento seguro de tokens. El contenido de Aprende y las asesorías se guardan solo en memoria. |
 | **Backend** | Microservicios **Spring Boot** mediante Retrofit + OkHttp, con JWT y renovación automática de la sesión. |
 | **API externa** | **TheMealDB**: recetas del mundo relacionadas con los productos del catálogo, traducidas al español en el dispositivo (ML Kit). |
 | **Pruebas** | Pruebas unitarias con JUnit y MockWebServer (`app/src/test`). |
@@ -114,8 +115,9 @@ La pantalla principal presenta un saludo personalizado y una selección de conte
                          ┌──────────── Backend Master Martini (Spring Boot, Docker) ────────────┐
                          │  auth-usuarios  (puerta de entrada :8095, login, JWT, direcciones)    │
                          │     ├─► catalogo         productos, imágenes, favoritos, reseñas      │
-                         │     ├─► pedidos          compras y pago simulado                      │
-                         │     └─► clases-contacto  clases, inscripciones y contacto             │
+                         │     ├─► pedidos          compras, pago simulado y estado del pedido   │
+                         │     ├─► clases-contacto  clases, inscripciones y contacto             │
+                         │     └─► contenidos       Aprende (fichas, recetas, cursos) y asesorías │
                          │  MySQL                                                                 │
                          └────────────────────────────────────────────────────────────────────────┘
 ```
@@ -130,8 +132,11 @@ La pantalla principal presenta un saludo personalizado y una selección de conte
 |---|---|
 | Cuenta | `POST auth/token`, `POST auth/registro`, `GET auth/me`, `POST auth/refresh`, `POST auth/logout` |
 | Catálogo | `GET/POST productos`, `PUT/DELETE productos/{id}`, `POST admin/imagenes` |
-| Compras | `POST pedidos`, `GET pedidos/mis-pedidos` |
+| Compras | `POST pedidos`, `GET pedidos/mis-pedidos` (incluye `estadoPedido`) |
 | Clases | `GET clases`, `POST inscripciones`, `GET inscripciones/mis-inscripciones` |
+| Aprende | `GET contenidos`, `GET contenidos/{slug}`; videos con `GET videos/{nombre}` (puede redirigir a S3) |
+| Asesorías | `GET asesorias`, `POST asesorias/{id}/solicitudes`, `GET asesorias/mis-solicitudes`, `POST asesorias/solicitudes/{id}/cancelar` |
+| Administración | `GET admin/pedidos`, `PATCH admin/pedidos/{id}/estado`; `GET/POST admin/contenidos`, `PUT/DELETE admin/contenidos/{id}`, `POST admin/videos/archivo` (multipart `archivo`, máx. 60 MB); `GET/POST admin/asesorias`, `PUT/DELETE admin/asesorias/{id}`, `GET admin/asesorias/solicitudes?estado=`, `PATCH admin/asesorias/solicitudes/{id}` |
 | Direcciones | `GET/POST direcciones`, `DELETE direcciones/{id}` |
 | Favoritos | `GET favoritos`, `POST/DELETE favoritos/{id}` |
 | Reseñas | `GET/POST resenas/producto/{id}`, `DELETE resenas/{id}` |
@@ -230,6 +235,10 @@ En Android Studio también se puede usar **Build → Generate Signed App Bundle 
 | **6** | Aprende → **Recetas con nuestros productos** | Recetas en español agrupadas por producto; el detalle sugiere los productos del catálogo que se pueden usar. |
 | **7** | Mi cuenta → «Repetir pedido» | Los productos con stock vuelven al carrito. |
 | **8** | Cerrar y abrir la app | La sesión, preferencias y carrito se conservan. |
+| **9** | Servicios → Asesorías → «Solicitar asesoría» | La solicitud aparece en Mi cuenta → Mis reservas como «Pendiente» y se puede cancelar. |
+| **10** | Con la cuenta de administración: Panel → Pedidos, cambiar el estado | El cliente ve el nuevo estado en Mi cuenta → Mis pedidos. |
+| **11** | Panel → Aprende → «Nuevo contenido» con foto y video | Al publicarlo aparece en Aprende (app y web). |
+| **12** | Modo avión y abrir Aprende | Se muestra el error con «Reintentar» (no hay datos inventados); el video de Inicio usa la copia local. |
 
 ---
 
@@ -237,7 +246,14 @@ En Android Studio también se puede usar **Build → Generate Signed App Bundle 
 
 El administrador es una cuenta del **backend** con rol `ADMINISTRADOR`. En una instalación nueva el correo es el de `ADMIN_EMAIL` (por defecto `admin@gmail.com`) y la contraseña la define `ADMIN_PASSWORD` en el archivo privado `.env` del backend; **no forma parte de este repositorio**.
 
-Con esa cuenta, **Mi cuenta → Panel de administración** permite crear, editar y eliminar productos y subir fotos. Las cuentas de cliente no ven el panel y el backend rechaza sus cambios.
+Con esa cuenta, **Mi cuenta → Panel de administración** muestra un resumen (pedidos por preparar y solicitudes pendientes) y cuatro secciones:
+
+- **Productos:** crear, editar y eliminar productos, con foto desde la galería o la cámara.
+- **Pedidos:** búsqueda, filtro por estado, detalle y cambio de estado. Solo se ofrecen las transiciones válidas (Recibido → En preparación → En camino o Listo para retiro → Entregado, o Cancelado, con confirmación).
+- **Aprende:** crear, editar, publicar/despublicar y eliminar fichas técnicas, recetas y cursos; pasos o módulos e ingredientes editables, productos relacionados del catálogo, imagen (galería o cámara) y video (galería, hasta 60 MB, o URL https).
+- **Asesorías:** ofertas (crear, editar, desactivar) y bandeja de solicitudes para confirmar, marcar realizada o cancelar, con una nota para el cliente.
+
+Las cuentas de cliente no ven el panel y el backend rechaza sus cambios.
 
 ---
 
@@ -267,7 +283,7 @@ Documentación complementaria:
 
 ### Alcance de esta versión
 
-Master Martini Mobile es un **proyecto académico**. El pago es **simulado**: no se cobra dinero ni se envían órdenes reales a Master Martini Chile. Las imágenes de productos son referenciales y sus fuentes están en el documento de recursos. Las recetas externas pertenecen a TheMealDB, se muestran con su crédito y se traducen automáticamente.
+Master Martini Mobile es un **proyecto académico**. El pago es **simulado**: no se cobra dinero ni se envían órdenes reales a Master Martini Chile. El contenido de Aprende y las asesorías vienen del backend; sin conexión la app muestra el error en lugar de datos de ejemplo (solo el video de templado tiene una copia local). Las imágenes de productos son referenciales y sus fuentes están en el documento de recursos. Las recetas externas pertenecen a TheMealDB, se muestran con su crédito y se traducen automáticamente.
 
 ---
 

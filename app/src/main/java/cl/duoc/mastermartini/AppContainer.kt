@@ -9,11 +9,13 @@ import cl.duoc.mastermartini.data.remote.MealDbClient
 import cl.duoc.mastermartini.data.remote.MlKitRecipeTranslator
 import cl.duoc.mastermartini.data.remote.TokenStore
 import cl.duoc.mastermartini.data.repository.AddressRepository
+import cl.duoc.mastermartini.data.repository.AdminAdvisoryRepository
+import cl.duoc.mastermartini.data.repository.AdminContentRepository
+import cl.duoc.mastermartini.data.repository.AdminOrderRepository
 import cl.duoc.mastermartini.data.repository.AssistantRepository
 import cl.duoc.mastermartini.data.repository.ClassRepository
 import cl.duoc.mastermartini.data.repository.FavoriteRepository
 import cl.duoc.mastermartini.data.repository.ContentRepository
-import cl.duoc.mastermartini.data.repository.FakeContentRepository
 import cl.duoc.mastermartini.data.repository.ProductRepository
 import cl.duoc.mastermartini.data.repository.QuoteRepository
 import cl.duoc.mastermartini.data.repository.ReservationRepository
@@ -48,13 +50,13 @@ class AppContainer(context: Context) {
         appScope.launch { users.onSessionExpired() }
     })
 
-    /** Contenido de "Aprende", cursos y asesorías: sigue siendo local (MVP académico). */
-    val content: ContentRepository = FakeContentRepository()
+    /** Contenido de "Aprende", cursos y asesorías (servicio contenidos del backend, caché en memoria). */
+    val content = ContentRepository(api)
     val users: UserRepository = UserRepository(db.userDao(), settings, api, tokens)
     val products = ProductRepository(api)
     val classes = ClassRepository(api)
     val quotes = QuoteRepository(db.quoteDao(), settings, api)
-    val reservations = ReservationRepository(db.reservationDao(), settings, api)
+    val reservations = ReservationRepository(settings, api)
     val addresses = AddressRepository(api)
     val favorites = FavoriteRepository(api)
     val reviews = ReviewRepository(api)
@@ -63,10 +65,17 @@ class AppContainer(context: Context) {
     /** API externa pública (TheMealDB) con traducción al español en el dispositivo (ML Kit). */
     val worldRecipes = WorldRecipeRepository(MealDbClient(), MlKitRecipeTranslator())
 
+    // Panel de administración (el backend exige el rol ADMINISTRADOR en cada ruta /admin).
+    val adminOrders = AdminOrderRepository(api)
+    val adminContent = AdminContentRepository(api, content)
+    val adminAdvisories = AdminAdvisoryRepository(api, content)
+
     val notifications = NotificationHelper(context)
     val contact = ContactHelper
 
     init {
+        // Contenido y asesorías se descargan al iniciar; las pantallas permiten reintentar.
+        appScope.launch { content.refresh() }
         appScope.launch {
             // Sesión guardada por una versión anterior de la app (sin token): se pide iniciar sesión de nuevo.
             if (users.hasBrokenSession()) users.logout() else users.refreshProfile()

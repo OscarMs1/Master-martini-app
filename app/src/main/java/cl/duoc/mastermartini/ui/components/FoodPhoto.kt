@@ -3,6 +3,7 @@ package cl.duoc.mastermartini.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material3.Icon
@@ -13,24 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import cl.duoc.mastermartini.R
+import cl.duoc.mastermartini.data.model.LearnItem
+import coil.compose.SubcomposeAsyncImage
 
 /**
- * Fotografías reales de referencia para el MVP académico.
- * Cada uno de los nueve productos del catálogo tiene una foto original distinta.
+ * Fotografías de referencia incluidas en la app: respaldo de los contenidos de "Aprende" (por slug)
+ * y de las categorías cuando no hay imagen del backend o no hay conexión.
  * Son fotografías ilustrativas, no imágenes oficiales de envases Master Martini.
  */
 private val illustrationById = mapOf(
-    // Catálogo: nueve recursos fotográficos independientes aportados por el equipo.
-    "p-crema" to R.drawable.catalog_crema_vegetal,
-    "p-cobertura" to R.drawable.catalog_cobertura_semiamarga,
-    "p-margarina" to R.drawable.catalog_margarina_hojaldre,
-    "p-brillo" to R.drawable.catalog_brillo_neutro,
-    "p-manteca-cacao" to R.drawable.catalog_manteca_cacao,
-    "p-mejorador" to R.drawable.catalog_mejorador_masas,
-    "p-base-helado" to R.drawable.catalog_base_helado,
-    "p-pasta-pistacho" to R.drawable.catalog_pasta_pistacho,
-    "p-salsa-bechamel" to R.drawable.catalog_salsa_bechamel,
-
     // Biblioteca y portada: recursos originales ya presentes en el proyecto.
     "r-croissant" to R.drawable.photo_croissant,
     "r-kuchen" to R.drawable.photo_cake,
@@ -57,6 +49,28 @@ private val illustrationById = mapOf(
     "chef" to R.drawable.photo_chef,
     "home-video" to R.drawable.catalog_cobertura_semiamarga,
 )
+
+/**
+ * Foto de un contenido de "Aprende": la del backend (Coil, con caché) si el contenido tiene imagenUrl;
+ * mientras carga, sin conexión o si no tiene, la foto local por slug o, en su defecto, por categoría.
+ */
+@Composable
+fun LearnPhoto(item: LearnItem, modifier: Modifier = Modifier) {
+    val localKey = if (illustrationById.containsKey(item.id)) item.id else item.category
+    val url = item.imageUrl
+    if (url.isNullOrBlank()) {
+        FoodPhoto(localKey, modifier)
+        return
+    }
+    SubcomposeAsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+        loading = { FoodPhoto(localKey, Modifier.fillMaxSize()) },
+        error = { FoodPhoto(localKey, Modifier.fillMaxSize()) },
+    )
+}
 
 @Composable
 fun FoodPhoto(id: String, modifier: Modifier = Modifier) {

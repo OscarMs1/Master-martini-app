@@ -1,14 +1,14 @@
 package cl.duoc.mastermartini.domain.validation
 
 import cl.duoc.mastermartini.data.model.LearnKind
-import cl.duoc.mastermartini.data.repository.FakeContentRepository
+import cl.duoc.mastermartini.SampleContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LearnFiltersTest {
-    private val items = FakeContentRepository().learnItems()
+    private val items = SampleContent.learnItems
 
     @Test fun `cada pestaña ofrece solamente sus categorias`() {
         val forRecipes = LearnFilters.categories(items, LearnKind.RECIPE)

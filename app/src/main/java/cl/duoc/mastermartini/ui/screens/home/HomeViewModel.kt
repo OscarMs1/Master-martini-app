@@ -21,7 +21,11 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val user: User? = null,
+    /** Contenido del video destacado (v-templado); su video puede faltar y se usa el del APK. */
     val featured: LearnItem? = null,
+    val course: LearnItem? = null,
+    val contentLoading: Boolean = false,
+    val contentError: String? = null,
     val recipes: List<LearnItem> = emptyList(),
     val nextEvent: ServiceItem? = null,
     val nextEventReserved: Boolean = false,
@@ -37,10 +41,11 @@ class HomeViewModel(
     private val settings: SettingsDataStore,
 ) : ViewModel() {
 
+    private val contentState = combine(content.learnItems, content.status, ::Pair)
+
     val state: StateFlow<HomeUiState> = combine(
-        users.currentUser, reservations.reservations, settings.settings, classes.classes,
-    ) { user, reserved, prefs, upcoming ->
-        val all = content.learnItems()
+        users.currentUser, reservations.reservations, settings.settings, classes.classes, contentState,
+    ) { user, reserved, prefs, upcoming, (all, status) ->
         val preferred = user?.let { content.learnCategoriesFor(it.businessType) }.orEmpty()
         val recipes = all.filter { it.kind == LearnKind.RECIPE }
             .sortedByDescending { it.category in preferred }
@@ -48,7 +53,10 @@ class HomeViewModel(
         val event = upcoming.firstOrNull { it.type == ServiceType.EVENT }
         HomeUiState(
             user = user,
-            featured = all.firstOrNull { it.kind == LearnKind.VIDEO && it.isNew } ?: all.first(),
+            featured = all.firstOrNull { it.id == "v-templado" },
+            course = featuredCourse(all.filter { it.kind == LearnKind.COURSE }),
+            contentLoading = status.loading,
+            contentError = status.error.takeIf { all.isEmpty() },
             recipes = recipes,
             nextEvent = event,
             nextEventReserved = event != null && reserved.any { it.serviceId == event.id },
@@ -59,6 +67,11 @@ class HomeViewModel(
     init {
         viewModelScope.launch { classes.refresh() }
         viewModelScope.launch { reservations.refreshEnrollments() }
+        viewModelScope.launch { content.ensureLoaded() }
+    }
+
+    fun retryContent() {
+        viewModelScope.launch { content.refresh() }
     }
 
     fun toggleLargeText() {

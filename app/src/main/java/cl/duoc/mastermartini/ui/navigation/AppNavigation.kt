@@ -79,6 +79,13 @@ import cl.duoc.mastermartini.domain.AssistantLink
 import cl.duoc.mastermartini.ui.screens.assistant.AssistantScreen
 import cl.duoc.mastermartini.ui.screens.services.BookingScreen
 import cl.duoc.mastermartini.ui.screens.services.ServicesScreen
+import cl.duoc.mastermartini.ui.screens.admin.AdminAdvisoryScreen
+import cl.duoc.mastermartini.ui.screens.admin.AdminContentEditScreen
+import cl.duoc.mastermartini.ui.screens.admin.AdminContentScreen
+import cl.duoc.mastermartini.ui.screens.admin.AdminGate
+import cl.duoc.mastermartini.ui.screens.admin.AdminHomeScreen
+import cl.duoc.mastermartini.ui.screens.admin.AdminOrdersScreen
+import kotlinx.coroutines.flow.map
 
 /** Todas las rutas de la app en un solo lugar. */
 object Routes {
@@ -99,6 +106,12 @@ object Routes {
     const val WORLD_DESSERTS = "learn/world"
     const val WORLD_DESSERT = "learn/world/{id}"
     const val ASSISTANT = "assistant"
+    // Panel de administración (solo cuentas ADMINISTRADOR)
+    const val ADMIN = "admin"
+    const val ADMIN_ORDERS = "admin/orders"
+    const val ADMIN_CONTENT = "admin/content"
+    const val ADMIN_CONTENT_EDIT = "admin/content/edit?id={id}"
+    const val ADMIN_ADVISORIES = "admin/advisories"
 
     fun learn(tab: String? = null, category: String? = null): String = buildString {
         append("learn")
@@ -111,6 +124,7 @@ object Routes {
     fun booking(id: String) = "booking/$id"
     fun worldDessert(id: String) = "learn/world/${Uri.encode(id)}"
     fun reviews(productId: String) = "catalog/product/${Uri.encode(productId)}/reviews"
+    fun adminContentEdit(id: Long?) = if (id == null) "admin/content/edit" else "admin/content/edit?id=$id"
 }
 
 private data class Tab(val route: String, val navRoute: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
@@ -287,7 +301,7 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
                     onManageAddresses = { navController.navigate(Routes.ADDRESSES) },
                     onOpenCart = { navController.navigate(Routes.QUOTE) },
                     onGoToCatalog = { goToTab(Routes.CATALOG) },
-                    onAdminCatalog = { navController.navigate(Routes.ADMIN_CATALOG) },
+                    onAdminCatalog = { navController.navigate(Routes.ADMIN) },
                     onLoggedOut = {
                         navController.navigate(Routes.LOGIN) { popUpTo(navController.graph.id) { inclusive = true } }
                     },
@@ -334,6 +348,49 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
                     isAdmin = loggedUser?.isAdmin == true,
                     onBack = { navController.popBackStack() },
                 )
+            }
+            composable(
+                Routes.ADMIN,
+                enterTransition = { pushEnter() }, exitTransition = { pushExit() },
+                popEnterTransition = { popEnter() }, popExitTransition = { popExit() },
+            ) {
+                AdminOnly(onBack = { navController.popBackStack() }) {
+                    AdminHomeScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenProducts = { navController.navigate(Routes.ADMIN_CATALOG) },
+                        onOpenOrders = { navController.navigate(Routes.ADMIN_ORDERS) },
+                        onOpenContent = { navController.navigate(Routes.ADMIN_CONTENT) },
+                        onOpenAdvisories = { navController.navigate(Routes.ADMIN_ADVISORIES) },
+                    )
+                }
+            }
+            composable(Routes.ADMIN_ORDERS) {
+                AdminOnly(onBack = { navController.popBackStack() }) {
+                    AdminOrdersScreen(onBack = { navController.popBackStack() })
+                }
+            }
+            composable(Routes.ADMIN_CONTENT) {
+                AdminOnly(onBack = { navController.popBackStack() }) {
+                    AdminContentScreen(
+                        onBack = { navController.popBackStack() },
+                        onEdit = { id -> navController.navigate(Routes.adminContentEdit(id)) },
+                    )
+                }
+            }
+            composable(
+                Routes.ADMIN_CONTENT_EDIT,
+                arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                enterTransition = { pushEnter() }, exitTransition = { pushExit() },
+                popEnterTransition = { popEnter() }, popExitTransition = { popExit() },
+            ) {
+                AdminOnly(onBack = { navController.popBackStack() }) {
+                    AdminContentEditScreen(onBack = { navController.popBackStack() })
+                }
+            }
+            composable(Routes.ADMIN_ADVISORIES) {
+                AdminOnly(onBack = { navController.popBackStack() }) {
+                    AdminAdvisoryScreen(onBack = { navController.popBackStack() })
+                }
             }
             composable(
                 Routes.EDIT_PROFILE,
@@ -396,6 +453,22 @@ fun AppNavigation(isLogged: Boolean, navController: NavHostController = remember
                 )
             }
         }
+    }
+}
+
+/**
+ * Solo muestra [content] a cuentas ADMINISTRADOR (protege la navegación directa).
+ * Mientras se lee la sesión no se muestra nada, para no parpadear con "Acceso restringido".
+ */
+@Composable
+private fun AdminOnly(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val users = remember(context) { (context.applicationContext as MasterMartiniApp).container.users }
+    val isAdmin by remember(users) { users.currentUser.map { it?.isAdmin == true } }
+        .collectAsStateWithLifecycle(initialValue = null)
+    when (isAdmin) {
+        null -> Box(Modifier.fillMaxWidth())
+        else -> AdminGate(isAdmin == true, onBack, content)
     }
 }
 

@@ -45,6 +45,8 @@ data class AccountUiState(
     val favorites: List<Product> = emptyList(),
     /** Pedido que se está volviendo a cargar en el carrito. */
     val repeatingOrderId: Long? = null,
+    /** Solicitud de asesoría que el usuario está por cancelar (diálogo de confirmación). */
+    val cancelling: Reservation? = null,
 )
 
 class AccountViewModel(
@@ -59,16 +61,18 @@ class AccountViewModel(
 ) : ViewModel() {
 
     private val repeating = MutableStateFlow<Long?>(null)
+    private val cancelling = MutableStateFlow<Reservation?>(null)
 
     /** Direcciones, productos favoritos y el pedido que se repite, en un solo flujo. */
-    private val extras = combine(addresses.addresses, favorites.ids, products.products, repeating) { a, favIds, catalog, rep ->
-        Triple(a, catalog.filter { it.id in favIds }, rep)
+    private val extras = combine(addresses.addresses, favorites.ids, products.products, repeating, cancelling) { a, favIds, catalog, rep, c ->
+        AccountExtras(a, catalog.filter { it.id in favIds }, rep, c)
     }
 
     val state: StateFlow<AccountUiState> = combine(
         users.currentUser, quotes.sentQuotes, reservations.reservations, settings.settings, extras,
-    ) { user, q, r, prefs, (addr, favs, rep) ->
+    ) { user, q, r, prefs, (addr, favs, rep, c) ->
         AccountUiState(
+            cancelling = c,
             addresses = addr,
             favorites = favs,
             repeatingOrderId = rep,
@@ -84,7 +88,7 @@ class AccountViewModel(
     init {
         // Pedidos e inscripciones hechos también desde la página web.
         viewModelScope.launch { quotes.refreshOrders() }
-        viewModelScope.launch { reservations.refreshEnrollments() }
+        viewModelScope.launch { reservations.refresh() }
         viewModelScope.launch { users.refreshProfile() }
         viewModelScope.launch { addresses.refresh() }
         viewModelScope.launch { favorites.refresh() }
@@ -124,15 +128,34 @@ class AccountViewModel(
     fun setLargeText(v: Boolean) { viewModelScope.launch { settings.setLargeText(v) } }
     fun setHighContrast(v: Boolean) { viewModelScope.launch { settings.setHighContrast(v) } }
 
-    fun cancelReservation(id: Long) {
+    fun askCancel(reservation: Reservation) { cancelling.value = reservation }
+    fun dismissCancel() { cancelling.value = null }
+
+    /** Cancela la solicitud de asesoría en el backend (solo PENDIENTE o CONFIRMADA). */
+    fun confirmCancel() {
+        val r = cancelling.value ?: return
+        cancelling.value = null
         viewModelScope.launch {
-            reservations.cancel(id)
-            _messages.send("Reserva cancelada")
+            val msg = try {
+                reservations.cancel(r)
+                "Solicitud de asesoría cancelada"
+            } catch (e: cl.duoc.mastermartini.data.remote.ApiException) {
+                if (e.status == 409) reservations.refreshAdvisoryRequests()
+                e.message
+            }
+            _messages.send(msg)
         }
     }
 
     fun logout() { viewModelScope.launch { users.logout() } }
 }
+
+private data class AccountExtras(
+    val addresses: List<SavedAddress>,
+    val favorites: List<Product>,
+    val repeating: Long?,
+    val cancelling: Reservation?,
+)
 
 // ===================== Editar perfil =====================
 

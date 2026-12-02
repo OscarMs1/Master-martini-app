@@ -10,8 +10,14 @@ import java.io.ByteArrayOutputStream
 object CatalogPhotoStore {
     /** Reduce la imagen a 960 px como máximo y la convierte a JPEG. Devuelve null si no se pudo leer. */
     fun toJpeg(context: Context, uri: Uri): ByteArray? = try {
-        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-        if (bitmap == null) null else {
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.let(::fromBitmap)
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Foto tomada con la cámara (TakePicturePreview) o ya decodificada. */
+    fun fromBitmap(bitmap: Bitmap): ByteArray? = try {
+        run {
             val size = 960f / maxOf(bitmap.width, bitmap.height).coerceAtLeast(1)
             val output = if (size >= 1f) bitmap else Bitmap.createScaledBitmap(
                 bitmap, (bitmap.width * size).toInt().coerceAtLeast(1),

@@ -3,7 +3,7 @@ package cl.duoc.mastermartini.data.model
 /**
  * Modelos de dominio de la app. Son clases simples (sin dependencias de Android)
  * que usan las pantallas. Cuentas, catálogo, pedidos y clases vienen del backend de
- * Master Martini; el contenido de "Aprende" sigue siendo local (MVP académico).
+ * Master Martini, igual que el contenido de "Aprende" y las asesorías (servicio contenidos).
  */
 
 enum class BusinessType(val label: String) {
@@ -79,6 +79,13 @@ data class LearnItem(
     val sourceUrl: String? = null,
     val author: String = "Contenido académico",
     val isNew: Boolean = false,
+    /** URL completa de la foto en el servidor; si es null se usa la foto local (FoodPhoto). */
+    val imageUrl: String? = null,
+    /** URL completa del video (backend o https); null si el contenido no tiene video. */
+    val videoUrl: String? = null,
+    /** Id numérico en el backend (lo usa la administración). El [id] de la app es el slug. */
+    val remoteId: Long? = null,
+    val published: Boolean = true,
 )
 
 // ---------- Catálogo ----------
@@ -129,6 +136,8 @@ data class SentQuote(
     /** APROBADO o RECHAZADO (pago simulado). */
     val status: String = "",
     val total: Long = 0,
+    /** Seguimiento del pedido (RECIBIDO, EN_PREPARACION…); null si el pago fue rechazado. */
+    val orderStatus: String? = null,
 )
 
 /** Dirección guardada en la cuenta (GET /api/v1/direcciones). */
@@ -168,6 +177,28 @@ data class ServiceItem(
     val availableSeats: Int get() = totalSeats - takenSeats
 }
 
+/** Asesoría que ofrece Master Martini (GET /api/v1/asesorias). */
+data class Advisory(
+    val id: Long,
+    val title: String,
+    val description: String,
+    /** VIDEOLLAMADA, PRESENCIAL o AMBAS */
+    val modality: String,
+    val durationMinutes: Int,
+    val active: Boolean = true,
+) {
+    val serviceId: String get() = "$ADVISORY_PREFIX$id"
+
+    companion object {
+        const val ADVISORY_PREFIX = "asesoria-"
+        fun idFromService(serviceId: String): Long? =
+            serviceId.removePrefix(ADVISORY_PREFIX).takeIf { serviceId.startsWith(ADVISORY_PREFIX) }?.toLongOrNull()
+    }
+}
+
+enum class ReservationKind { CLASS, ADVISORY }
+
+/** Inscripción a una clase o solicitud de asesoría, ambas guardadas en el backend. */
 data class Reservation(
     val id: Long,
     val serviceId: String,
@@ -175,7 +206,12 @@ data class Reservation(
     val dateLabel: String,
     val modality: String,
     val createdAt: Long,
-    /** Las inscripciones a clases viven en el backend y no se cancelan desde la app. */
-    val canCancel: Boolean = true,
+    val kind: ReservationKind = ReservationKind.CLASS,
+    /** Estado de la solicitud de asesoría (PENDIENTE, CONFIRMADA…); null en las clases. */
+    val status: String? = null,
+    /** Nota del equipo de Master Martini (por ejemplo, cuándo te llamarán). */
+    val note: String? = null,
+    /** Solo las asesorías PENDIENTE o CONFIRMADA se cancelan desde la app. */
+    val canCancel: Boolean = false,
 )
 

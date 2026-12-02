@@ -7,6 +7,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.mastermartini.MasterMartiniApp
 import cl.duoc.mastermartini.ui.screens.account.AccountViewModel
+import cl.duoc.mastermartini.ui.screens.admin.AdminAdvisoryViewModel
+import cl.duoc.mastermartini.ui.screens.admin.AdminContentEditViewModel
+import cl.duoc.mastermartini.ui.screens.admin.AdminContentListViewModel
+import cl.duoc.mastermartini.ui.screens.admin.AdminHomeViewModel
+import cl.duoc.mastermartini.ui.screens.admin.AdminOrdersViewModel
 import cl.duoc.mastermartini.ui.screens.account.AddressesViewModel
 import cl.duoc.mastermartini.ui.screens.account.EditProfileViewModel
 import cl.duoc.mastermartini.ui.screens.auth.LoginViewModel
@@ -31,7 +36,7 @@ object AppViewModelProvider {
         initializer { LoginViewModel(container().users) }
         initializer { HomeViewModel(container().users, container().content, container().classes, container().reservations, container().settings) }
         initializer { LearnViewModel(createSavedStateHandle(), container().content, container().settings) }
-        initializer { LearnDetailViewModel(createSavedStateHandle(), container().content, container().settings) }
+        initializer { LearnDetailViewModel(createSavedStateHandle(), container().content, container().products, container().settings) }
         initializer { CatalogViewModel(container().products, container().quotes, container().favorites) }
         initializer { QuoteFormViewModel(
                 container().users, container().quotes, container().products, container().regions, container().notifications,
@@ -54,6 +59,12 @@ object AppViewModelProvider {
         initializer { WorldDessertDetailViewModel(createSavedStateHandle(), container().worldRecipes, container().products) }
         initializer { AddressesViewModel(container().users, container().addresses, container().regions) }
         initializer { AssistantViewModel(container().assistant) }
+        // Panel de administración
+        initializer { AdminHomeViewModel(container().adminOrders, container().adminContent, container().adminAdvisories) }
+        initializer { AdminOrdersViewModel(container().adminOrders) }
+        initializer { AdminContentListViewModel(container().adminContent) }
+        initializer { AdminContentEditViewModel(createSavedStateHandle(), container().adminContent, container().products) }
+        initializer { AdminAdvisoryViewModel(container().adminAdvisories) }
     }
 }
 

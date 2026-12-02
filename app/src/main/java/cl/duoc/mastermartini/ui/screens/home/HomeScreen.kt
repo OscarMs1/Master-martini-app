@@ -62,9 +62,23 @@ fun HomeScreen(
             )
         }
         item {
-            FeaturedVideoCard()
+            FeaturedVideoCard(state.featured?.videoUrl, state.featured?.title)
         }
-        item {
+        state.contentError?.let { error ->
+            item {
+                // Sin conexión no se muestran recetas inventadas: se explica y se ofrece reintentar.
+                MMCard(container = MaterialTheme.colorScheme.errorContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No pudimos cargar recetas y cursos", style = MaterialTheme.typography.titleSmall)
+                        Text(error, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = vm::retryContent, enabled = !state.contentLoading) {
+                            Text(if (state.contentLoading) "Cargando…" else "Reintentar")
+                        }
+                    }
+                }
+            }
+        }
+        if (state.recipes.isNotEmpty()) item {
             SectionHeader("Recetas de temporada", "Ver todas", onSeeAllRecipes)
             Spacer(Modifier.height(8.dp))
             // Dos columnas de igual peso: las dos recetas quedan completas y visibles.
@@ -97,14 +111,19 @@ fun HomeScreen(
                 }
             }
         }
-        item {
-            MMCard(onClick = { onOpenContent("c-vitrina") }, container = MaterialTheme.colorScheme.primaryContainer) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("APRENDE A TU RITMO", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                    Text("Pastelería de vitrina", style = MaterialTheme.typography.titleMedium)
-                    Text("Tres módulos y seguimiento de tu avance, guardado en el dispositivo.", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { onOpenContent("c-vitrina") }, contentPadding = PaddingValues(0.dp)) {
-                        Text("Abrir curso")
+        state.course?.let { course ->
+            item {
+                MMCard(onClick = { onOpenContent(course.id) }, container = MaterialTheme.colorScheme.primaryContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("APRENDE A TU RITMO", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                        Text(course.title.removePrefix("Curso: ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${course.steps.size} módulos y seguimiento de tu avance, guardado en el dispositivo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        TextButton(onClick = { onOpenContent(course.id) }, contentPadding = PaddingValues(0.dp)) {
+                            Text("Abrir curso")
+                        }
                     }
                 }
             }

@@ -187,4 +187,84 @@ object Validators {
             else -> ValidationResult.Ok
         }
     }
+
+    /**
+     * Fecha preferida de una asesoría (igual que el backend): día hábil de lunes a viernes,
+     * desde mañana y hasta 90 días.
+     */
+    fun advisoryDate(millisUtc: Long?, today: LocalDate = LocalDate.now()): ValidationResult {
+        if (millisUtc == null) return ValidationResult.fail("Selecciona una fecha")
+        val date = Instant.ofEpochMilli(millisUtc).atZone(ZoneOffset.UTC).toLocalDate()
+        return when {
+            !date.isAfter(today) -> ValidationResult.fail("Elige una fecha desde mañana")
+            date.isAfter(today.plusDays(90)) -> ValidationResult.fail("Máximo 90 días de anticipación")
+            date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY ->
+                ValidationResult.fail("Las asesorías son de lunes a viernes")
+            else -> ValidationResult.Ok
+        }
+    }
+
+    // ----- Formularios de administración (mismas reglas que el backend) -----
+
+    /** Texto obligatorio entre [min] y [max] caracteres. */
+    fun length(value: String, min: Int, max: Int, emptyMessage: String): ValidationResult {
+        val v = value.trim()
+        return when {
+            v.isEmpty() -> ValidationResult.fail(emptyMessage)
+            v.length < min -> ValidationResult.fail("Mínimo $min caracteres")
+            v.length > max -> ValidationResult.fail("Máximo $max caracteres (${v.length}/$max)")
+            else -> ValidationResult.Ok
+        }
+    }
+
+    private val SLUG_REGEX = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
+
+    /** Identificador del contenido: opcional (el backend lo genera desde el título). */
+    fun slug(value: String): ValidationResult {
+        val v = value.trim()
+        return when {
+            v.isEmpty() -> ValidationResult.Ok
+            v.length > 80 -> ValidationResult.fail("Máximo 80 caracteres")
+            !SLUG_REGEX.matches(v) -> ValidationResult.fail("Solo minúsculas, números y guiones (ej: r-kuchen)")
+            else -> ValidationResult.Ok
+        }
+    }
+
+    /** Imagen, video o fuente: opcional, ruta del backend (/api/v1/…) o URL https, máximo 500. */
+    fun mediaUrl(value: String): ValidationResult {
+        val v = value.trim()
+        return when {
+            v.isEmpty() -> ValidationResult.Ok
+            v.length > 500 -> ValidationResult.fail("Máximo 500 caracteres")
+            v.any { it.isWhitespace() } -> ValidationResult.fail("La dirección no puede tener espacios")
+            !(v.startsWith("/api/v1/") || (v.startsWith("https://") && v.length > 10)) ->
+                ValidationResult.fail("Usa una dirección https:// o sube el archivo")
+            else -> ValidationResult.Ok
+        }
+    }
+
+    /**
+     * Lista de pasos, módulos o ingredientes: entre [min] y [max] elementos no vacíos de
+     * hasta [maxLength] caracteres cada uno.
+     */
+    fun items(values: List<String>, min: Int, max: Int, maxLength: Int, what: String): ValidationResult {
+        val filled = values.map { it.trim() }.filter { it.isNotEmpty() }
+        return when {
+            filled.size < min -> ValidationResult.fail("Agrega al menos $min $what")
+            filled.size > max -> ValidationResult.fail("Máximo $max $what")
+            filled.any { it.length > maxLength } -> ValidationResult.fail("Cada uno admite hasta $maxLength caracteres")
+            else -> ValidationResult.Ok
+        }
+    }
+
+    /** Número entero dentro de un rango (duración de la asesoría en minutos). */
+    fun intRange(value: String, min: Int, max: Int, emptyMessage: String): ValidationResult {
+        val n = value.trim().toIntOrNull()
+        return when {
+            value.isBlank() -> ValidationResult.fail(emptyMessage)
+            n == null -> ValidationResult.fail("Debe ser un número entero")
+            n < min || n > max -> ValidationResult.fail("Entre $min y $max")
+            else -> ValidationResult.Ok
+        }
+    }
 }
